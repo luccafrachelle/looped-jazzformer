@@ -173,7 +173,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True, choices=["pijama", "jtd", "aria"])
     ap.add_argument("--root", default="data/raw")
-    ap.add_argument("--pijama-commit", help="PiJAMA repo commit for pijama.csv (default: the default branch's HEAD; recorded in MANIFEST.json)")
+    ap.add_argument("--pijama-commit", help="PiJAMA repo commit for pijama.csv "
+                    "(default: the default branch's HEAD; recorded in MANIFEST.json)")
     a = ap.parse_args(argv)
     if a.source == "pijama":
         download_zenodo(a.root, "pijama", ZENODO_RECORD, PIJAMA_FILES)
