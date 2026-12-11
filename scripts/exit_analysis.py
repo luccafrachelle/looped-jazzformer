@@ -11,18 +11,21 @@ usage: exit_analysis.py --run runs/ft_Lr_s0 --split val --calibrate
    "huginn": {"5e-4": {"mean_depth", "by_type"}, "1e-3": {...}}, "convergence": {"mean_depth", "by_type"}, ...}.
 test (after the preregistration): per seed s, the run named like --run with its "_s<k>" suffix replaced by
 "_s<s>"; τ* from results/tau.json; covariates joined to G20-FT seed 0's per-token bits (P21: no r suffix).
-The decision uses the first seed (0); the others are robustness (sign, threshold, p values).
+The decision uses seed 0 (which --seeds must include); the others are robustness (sign, threshold, p values).
 Writes results/h5.json (fit, placebo, decision, matched gap, secondaries, robustness) and
 results/exit_by_type.csv (seed, type, n, mean e at τ*, at the Huginn τs, mean c_t).
 
-The decision reads results/h5_mode.json (mode), results/hcdf_validation.json (passes) and the recurrence
-flags (``recurrence_ok``): Lr is "ignoring recurrence" if results/recurrence_pre.json marks Lr ``ignored`` or
-results/recurrence_check.json has ``plan == "none"`` (plan B failed too, PLAN §11); at least one must exist.
+The decision reads results/h5_mode.json (mode; its ``hcdf_validation_sha256`` must match the
+results/hcdf_validation.json read, else exit 1), results/hcdf_validation.json (passes) and the recurrence flags
+(``recurrence_ok``): results/recurrence_pre.json is required (Lr ``ignored``); results/recurrence_check.json, if
+present, also counts (``recurrence_ignored`` or ``plan == "none"``). h5.json carries ``analysis_choices``
+(``H5_ANALYSIS_CHOICES``) and ``coverage`` (kept / Pitch rows of the seed-0 fit).
 
 The split's ids come from the store (and its test guard) before any model is loaded or anything written.
 Never passes model_free=True. results/ is ``jazzloop.guard.RESULTS_DIR``.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -34,13 +37,14 @@ import torch
 
 from jazzloop import guard
 from jazzloop.corpus import NoteStore, TokenStore
-from jazzloop.exit_analysis import (HUGINN_TAUS, TYPE_NAMES, calibrate_tau, convergence_depth, covariates,
+from jazzloop.exit_analysis import (H5_ANALYSIS_CHOICES, HUGINN_TAUS, TYPE_NAMES, calibrate_tau, convergence_depth, covariates,
                                     exit_depth, fit_h5, h5_decision, iterate_stats, matched_gap, placebo_h5,
                                     secondary_h5)
 from jazzloop.model import load_checkpoint
 from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
 
 TARGET_MEAN = 4.0
+MAIN_SEED = 0  # PLAN §8.3: the H5 decision uses Lr-FT seed 0; other seeds are robustness
 
 
 def _ckpt(run: Path, which: str | None) -> Path:
@@ -82,15 +86,18 @@ def _by_type_rows(stats: dict, tok: Tok, tau_star: float, seed: int) -> pd.DataF
 
 
 def recurrence_ok(results: Path) -> bool:
-    """False if the flags mark Lr as ignoring recurrence (§7.6); raises if no flag file exists."""
-    pre, check = results / "recurrence_pre.json", results / "recurrence_check.json"
-    if not pre.exists() and not check.exists():
-        raise FileNotFoundError(f"neither {pre} nor {check} exists")
-    ok = True
-    if pre.exists():
-        ok &= not bool(json.loads(pre.read_text()).get("Lr", {}).get("ignored", False))
+    """False if Lr ignores recurrence (PLAN §7.6). results/recurrence_pre.json is required and authoritative
+    (``{"Lr": {"ignored": bool, ...}}``; FileNotFoundError / KeyError if it or the Lr entry is missing); if
+    results/recurrence_check.json exists (P25), ``recurrence_ignored`` true or ``plan == "none"`` also make it False.
+    Task 16 replaces this with ``stats.interpretation_flags``."""
+    pre = json.loads((results / "recurrence_pre.json").read_text())
+    if "Lr" not in pre or "ignored" not in pre["Lr"]:
+        raise KeyError("recurrence_pre.json has no Lr.ignored entry")
+    ok = not bool(pre["Lr"]["ignored"])
+    check = results / "recurrence_check.json"
     if check.exists():
-        ok &= json.loads(check.read_text()).get("plan") != "none"
+        c = json.loads(check.read_text())
+        ok = ok and not bool(c.get("recurrence_ignored", False)) and c.get("plan") != "none"
     return bool(ok)
 
 
@@ -152,8 +159,14 @@ def main(argv=None) -> int:
 
     try:
         tau = float(json.loads((results / "tau.json").read_text())["tau_star"])
-        mode = json.loads((results / "h5_mode.json").read_text())["mode"]
-        hcdf_valid = bool(json.loads((results / "hcdf_validation.json").read_text())["passes"])
+        h5_mode = json.loads((results / "h5_mode.json").read_text())
+        mode = h5_mode["mode"]
+        val_bytes = (results / "hcdf_validation.json").read_bytes()
+        if h5_mode["hcdf_validation_sha256"] != hashlib.sha256(val_bytes).hexdigest():
+            print("exit_analysis: results/hcdf_validation.json does not match the sha256 recorded in "
+                  "results/h5_mode.json", file=sys.stderr)
+            return 1
+        hcdf_valid = bool(json.loads(val_bytes)["passes"])
         rec_ok = recurrence_ok(results)
         g20 = pd.read_parquet(a.g20_tokens)
     except (FileNotFoundError, KeyError) as e:
@@ -161,6 +174,10 @@ def main(argv=None) -> int:
         return 1
     notes = NoteStore(data / "pijama" / "notes")
     seeds = [int(s) for s in a.seeds.split(",")]
+    if MAIN_SEED not in seeds:
+        print(f"exit_analysis: --seeds must include {MAIN_SEED} (the H5 decision uses seed {MAIN_SEED})",
+              file=sys.stderr)
+        return 2
     per_seed, by_type = {}, []
     for s in seeds:
         r = _seed_run(run, s)
@@ -176,7 +193,7 @@ def main(argv=None) -> int:
                            matched_gap=matched_gap(df), secondary=secondary_h5(df))
         print(f"exit_analysis: seed {s}: coef_hcdf {fit['coef_hcdf']:.4f} p_wcb {fit['p_wcb']:.4f} "
               f"p_perm {pl['p_perm']:.3f}")
-    main_s = seeds[0]
+    main_s = MAIN_SEED
     m = per_seed[main_s]
     ref_sign = np.sign(m["fit"]["coef_hcdf"])
     robust = {str(s): dict(run=v["run"], coef_hcdf=v["fit"]["coef_hcdf"], p_wcb=v["fit"]["p_wcb"],
@@ -184,7 +201,8 @@ def main(argv=None) -> int:
                            passes=v["decision"]["passes"], failing=v["decision"]["failing"])
               for s, v in per_seed.items() if s != main_s}
     out = dict(seed=main_s, tau_star=tau, mode=mode, hcdf_valid=hcdf_valid, recurrence_ok=rec_ok,
-               g20_tokens=str(a.g20_tokens), **m, robustness=robust)
+               g20_tokens=str(a.g20_tokens), coverage=m["fit"]["coverage"],
+               analysis_choices=H5_ANALYSIS_CHOICES, **m, robustness=robust)
     results.mkdir(parents=True, exist_ok=True)
     (results / "h5.json").write_text(json.dumps(_jsonable(out), indent=2) + "\n")
     pd.concat(by_type, ignore_index=True).to_csv(results / "exit_by_type.csv", index=False)

@@ -37,6 +37,41 @@ CONTINUOUS = ["g20_bits", "log_freq", "pos", "density_2s", "polyphony", "registe
 UNSCALED = ["post_silence", "first_in_group", "n_in_group"]
 HUGINN_TAUS = {"5e-4": 5e-4, "1e-3": 1e-3}
 
+# Every analyst choice that affects the confirmatory H5 number (copied into h5.json and the preregistration).
+H5_ANALYSIS_CHOICES: dict[str, str] = {
+    "sample": "Pitch-token rows (predicted token x_{t+1} is a Pitch) of PiJAMA-test, Lr-FT seed 0, teacher forcing "
+              "up to r_max = 16; e_t = min{i >= 2 : KL(p_i || p_{i-1}) < tau*}, else 16; tau* from PiJAMA-val "
+              "(mean e_t = 4)",
+    "attribution": "position t's statistics belong to the predicted token x_{t+1} (row abs_index = t + 1)",
+    "missing": "rows with any missing regressor (e.g. no G20 per-token bits) are dropped; coverage = kept / Pitch "
+               "rows is reported",
+    "standardization": "z(e) and the continuous covariates are z-scored over the kept Pitch rows before the piece "
+                       "fixed effects are absorbed (within-piece demeaning)",
+    "regressors": "z: hcdf, g20_bits, log_freq, pos, density_2s, polyphony, register; unscaled: post_silence, "
+                  "first_in_group, n_in_group; decile dummies of entropy and surprise at r_max (deciles within "
+                  "token type, so over Pitch rows here); piece fixed effects",
+    "hcdf": "HCDF (50 ms frames, chroma velocity-weighted, sigma 200 ms) of the stored notes quantized to 10 ms; "
+            "value = the single 50 ms frame containing the note onset",
+    "onset_groups": "30 ms tolerance: a group starts at a note more than 3 ticks after the group's first onset",
+    "first_in_group": "the note is the group's first in (onset, pitch) order: earliest onset, lowest pitch on ties",
+    "n_in_group": "number of notes in the note's onset group",
+    "post_silence": "the note's onset-group IOI (from the previous group's first onset) >= the piece's 95th "
+                    "percentile of group IOIs; the first group counts as 0",
+    "polyphony": "notes sounding at the onset time t (onset <= t < onset + dur), the note itself included",
+    "density_2s": "onsets within +-1 s of t, divided by 2 s",
+    "register": "mean pitch of the onsets within +-1 s of t",
+    "log_freq": "log add-one relative frequency of the token in PiJAMA-train",
+    "cluster_se": "CR1 clustered by album: G/(G-1)*(N-1)/(N-K), K = non-absorbed regressors (piece FE are nested in "
+                  "albums and not counted); CI with t(G-1) as reference",
+    "p_wcb": "wild cluster bootstrap-t, null imposed (restricted fit without hcdf), Rademacher weights per album, "
+             "n_wcb = 9999, seed 0, two-sided: mean(|t*| >= |t|)",
+    "placebo": "99 circular shifts of each piece's HCDF series, uniform integer frame shift in "
+               "[ceil(5 s / 50 ms), T - ceil(5 s / 50 ms)] (pieces too short: uniform nonzero shift), seed 0; "
+               "p_perm = (1 + #(coef_placebo >= coef_real)) / 100",
+    "decision": "passes iff HCDF validation passed, coef_hcdf >= 0.05, p_wcb < 0.05 and p_perm <= 0.05; Lr ignoring "
+                "recurrence -> no interpretable",
+}
+
 
 # ---------------------------------------------------------------- per-iteration statistics
 
@@ -165,6 +200,16 @@ def _deciles(x: pd.Series, by: pd.Series) -> np.ndarray:
     return np.minimum(((r - 1) * 10 // n).to_numpy(), 9).astype(np.int64)
 
 
+def add_deciles(df: pd.DataFrame) -> pd.DataFrame:
+    """Add (in place) ``entropy_dec``/``surprise_dec`` (deciles within token type, for the Pitch-only fit) and
+    ``entropy_dec_all``/``surprise_dec_all`` (pooled over all rows, for contrasts that mix token types)."""
+    one = pd.Series(0, index=df.index)
+    for c in ("entropy", "surprise"):
+        df[f"{c}_dec"] = _deciles(df[c], df["type"])
+        df[f"{c}_dec_all"] = _deciles(df[c], one)
+    return df
+
+
 def _train_log_freq(store: TokenStore, vocab: int) -> np.ndarray:
     counts = np.zeros(vocab, dtype=np.float64)
     for i in store.ids("train"):
@@ -247,9 +292,9 @@ def covariates(stats: dict, store: TokenStore, notes_store: NoteStore, tok: Tok,
 
     Columns: ``type, entropy, surprise, entropy_dec, surprise_dec, g20_bits, log_freq, pos, density_2s, polyphony,
     register, hcdf, post_silence, first_in_group, n_in_group, chord_done, chord_degree, piece, group`` plus
-    ``abs_index, target, time_tick, hcdf_peak`` and, with ``tau``, ``e`` (exit depth) and ``c`` (convergence depth).
+    ``entropy_dec_all, surprise_dec_all, abs_index, target, time_tick, hcdf_peak`` and, with ``tau``, ``e`` (exit depth) and ``c`` (convergence depth).
 
-    - entropy / surprise: H and NLL at r_max (nats); their deciles are taken within token type;
+    - entropy / surprise: H and NLL at r_max (nats); ``*_dec`` deciles within token type, ``*_dec_all`` pooled;
     - g20_bits: G20's bits on the same target (NaN where ``g20_tokens`` has no row); log_freq: log relative
       frequency of the token in the store's train split (add-one);
     - time_tick: time cursor at the token (after its shift for a TimeShift); the note of a Pitch/Velocity/
@@ -269,8 +314,7 @@ def covariates(stats: dict, store: TokenStore, notes_store: NoteStore, tok: Tok,
     types = pd.Series([TYPE_NAMES[int(x)] for x in tok.type_of[target]], dtype=object)
     df = pd.DataFrame({"piece": piece, "abs_index": a, "target": target, "type": types,
                        "entropy": ent, "surprise": nll, "pos": np.asarray(stats["pos"], dtype=np.int64)})
-    df["entropy_dec"] = _deciles(df["entropy"], df["type"])
-    df["surprise_dec"] = _deciles(df["surprise"], df["type"])
+    add_deciles(df)
     if tau is not None:
         df["e"] = exit_depth(stats["kl"], tau)
         df["c"] = convergence_depth(stats["kl_final"], tau)
@@ -325,6 +369,7 @@ def _prepare(df: pd.DataFrame, hcdf_col: str, y_col: str = "e") -> dict:
     """Pitch rows with every regressor present; demeaned z(y) and design without HCDF (piece FE absorbed)."""
     need = [y_col, hcdf_col, *CONTINUOUS, *UNSCALED, "entropy_dec", "surprise_dec", "piece", "group"]
     d = df[df["type"] == "pitch"]
+    n_pitch = len(d)
     d = d[d[need].notna().all(axis=1)]
     if len(d) == 0:
         raise ValueError("no Pitch rows with complete covariates")
@@ -350,7 +395,7 @@ def _prepare(df: pd.DataFrame, hcdf_col: str, y_col: str = "e") -> dict:
     y = _demean(_z(d[y_col].to_numpy(np.float64)), pcode, npc)
     # FWL pieces for the placebo: residual-maker on the demeaned design without HCDF
     XtX_o = Xo.T @ Xo
-    return dict(index=d.index.to_numpy(), y=y, Xo=Xo, names=names, pcode=pcode, npc=npc, gcode=gcode,
+    return dict(n_pitch=n_pitch, index=d.index.to_numpy(), y=y, Xo=Xo, names=names, pcode=pcode, npc=npc, gcode=gcode,
                 G=len(groups), XtX_o_inv=np.linalg.pinv(XtX_o), h_raw=d[hcdf_col].to_numpy(np.float64))
 
 
@@ -395,6 +440,7 @@ def fit_h5(df: pd.DataFrame, hcdf_col: str = "hcdf", n_wcb: int = 9999, seed: in
                p_cr1=float(2 * sps.t.sf(abs(t_obs), G - 1)) if G > 1 else np.nan,
                ci_lo_cr1=float(beta[0] - tcrit * se), ci_hi_cr1=float(beta[0] + tcrit * se),
                p_wcb=float("nan"), n_wcb=int(n_wcb), n=int(N), n_clusters=int(G), n_pieces=int(prep["npc"]),
+               n_pitch_rows=int(prep["n_pitch"]), coverage=float(N / prep["n_pitch"]),
                coefs={n: float(b) for n, b in zip(prep["names"], beta[1:]) if "[" not in n},
                se_coefs={n: float(np.sqrt(V[j + 1, j + 1])) for j, n in enumerate(prep["names"]) if "[" not in n})
     if n_wcb > 0 and G > 1:
@@ -509,7 +555,8 @@ def matched_gap(df: pd.DataFrame, col: str = "e") -> dict:
 
 
 def secondary_h5(df: pd.DataFrame) -> dict:
-    """Exploratory contrasts of e (PLAN §8.3), each also matched by entropy decile: post-silence Pitch tokens,
+    """Exploratory contrasts of e (PLAN §8.3), each also matched by entropy decile (within-type deciles for the
+    Pitch-only contrasts, pooled deciles for those that mix token types): post-silence Pitch tokens,
     TimeShift vs Pitch tokens, chord done vs not (decisions after a Duration), chord tones vs non-chord tones,
     guide tones (third/seventh) vs other chord tones, and the convergence depth c_t (its matched HCDF gap,
     mean by type and correlation with e)."""
@@ -517,9 +564,9 @@ def secondary_h5(df: pd.DataFrame) -> dict:
     pitch = df[df["type"] == "pitch"]
     out["post_silence"] = _stratified_diff(pitch, pitch["post_silence"] == 1, ["entropy_dec"])
     tp = df[df["type"].isin(["time", "pitch"])]
-    out["time_tokens"] = _stratified_diff(tp, tp["type"] == "time", ["entropy_dec"])
+    out["time_tokens"] = _stratified_diff(tp, tp["type"] == "time", ["entropy_dec_all"])
     cd = df[df["chord_done"].notna()]
-    out["chord_done"] = _stratified_diff(cd, cd["chord_done"] == 1, ["entropy_dec"])
+    out["chord_done"] = _stratified_diff(cd, cd["chord_done"] == 1, ["entropy_dec_all"])
     deg = pitch[pitch["chord_degree"].notna()]
     out["chord_tone"] = _stratified_diff(deg, deg["chord_degree"] != "non_chord", ["entropy_dec"])
     ct = deg[deg["chord_degree"] != "non_chord"]

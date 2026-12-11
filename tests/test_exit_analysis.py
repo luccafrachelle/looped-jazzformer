@@ -12,7 +12,7 @@ from torch import nn
 
 from jazzloop import guard
 from jazzloop.corpus import NoteStore, TokenStore
-from jazzloop.exit_analysis import (calibrate_tau, convergence_depth, covariates, exit_depth, fit_h5, h5_decision,
+from jazzloop.exit_analysis import (H5_ANALYSIS_CHOICES, add_deciles, calibrate_tau, convergence_depth, covariates, exit_depth, fit_h5, h5_decision,
                                     hcdf_at, iterate_stats, matched_gap, piece_hcdf, placebo_h5, secondary_h5)
 from jazzloop.model import ModelConfig, build_model
 from jazzloop.notes import NOTE_DTYPE, quantize
@@ -277,7 +277,8 @@ def test_matched_gap_and_secondary():
     fig = rng.random(n) < 0.5
     peak = rng.random(n) < 0.3 + 0.04 * ent  # peaks more frequent at high entropy (the confound to match away)
     e = 2 + 0.5 * ent + 1.0 * peak + rng.normal(0, 0.1, n)
-    df = pd.DataFrame({"type": "pitch", "e": e, "c": e + 1, "entropy_dec": ent, "first_in_group": fig,
+    df = pd.DataFrame({"type": "pitch", "e": e, "c": e + 1, "entropy_dec": ent, "entropy_dec_all": ent,
+                       "first_in_group": fig,
                        "hcdf_peak": peak, "post_silence": rng.random(n) < 0.1, "chord_done": np.nan,
                        "chord_degree": rng.choice(["root", "third", "fifth", "seventh", "non_chord"], n)})
     g = matched_gap(df)
@@ -286,6 +287,44 @@ def test_matched_gap_and_secondary():
     s = secondary_h5(df)
     assert {"post_silence", "time_tokens", "chord_done", "chord_tone", "guide_tones", "convergence"} <= set(s)
     assert s["convergence"]["corr_e_c"] == pytest.approx(1.0)
+
+
+def test_mixed_type_contrasts_use_pooled_deciles():
+    """Time tokens have higher entropy than Pitch tokens and e depends only on entropy: matched by pooled
+    deciles the time-vs-pitch gap vanishes; within-type deciles would leave most of the raw gap."""
+    rng = np.random.default_rng(0)
+    n = 20_000
+    typ = np.where(rng.random(n) < 0.5, "time", "pitch")
+    ent = np.where(typ == "time", rng.uniform(0.5, 1.5, n), rng.uniform(0.0, 1.0, n))
+    df = pd.DataFrame({"type": typ, "entropy": ent, "surprise": rng.gamma(2, 1, n),
+                       "e": 2 + 3 * ent + rng.normal(0, 0.1, n), "post_silence": 0.0, "chord_done": np.nan,
+                       "chord_degree": None, "hcdf_peak": False, "first_in_group": 1.0})
+    add_deciles(df)
+    for c in ("entropy_dec", "entropy_dec_all", "surprise_dec_all"):
+        assert set(df[c].unique()) == set(range(10))
+    assert df.groupby("type")["entropy_dec"].mean().round(1).tolist() == [4.5, 4.5]
+    s = secondary_h5(df)["time_tokens"]
+    assert s["raw"] > 1.2 and abs(s["gap"]) < 0.25
+    from jazzloop.exit_analysis import _stratified_diff
+    within = _stratified_diff(df[df["type"].isin(["time", "pitch"])], df["type"] == "time", ["entropy_dec"])
+    assert within["gap"] > 1.2  # the within-type deciles do not match across types
+
+
+def test_recurrence_ok(tmp_path):
+    ex = _load_script("exit_analysis")
+    with pytest.raises(FileNotFoundError):
+        ex.recurrence_ok(tmp_path)
+    (tmp_path / "recurrence_pre.json").write_text(json.dumps({"G8": {"ignored": False}}))
+    with pytest.raises(KeyError):
+        ex.recurrence_ok(tmp_path)
+    (tmp_path / "recurrence_pre.json").write_text(json.dumps({"Lr": {"ignored": False}}))
+    assert ex.recurrence_ok(tmp_path) is True
+    (tmp_path / "recurrence_check.json").write_text(json.dumps({"plan": "original", "recurrence_ignored": True}))
+    assert ex.recurrence_ok(tmp_path) is False
+    (tmp_path / "recurrence_check.json").write_text(json.dumps({"plan": "B", "recurrence_ignored": False}))
+    assert ex.recurrence_ok(tmp_path) is True
+    (tmp_path / "recurrence_pre.json").write_text(json.dumps({"Lr": {"ignored": True}}))
+    assert ex.recurrence_ok(tmp_path) is False
 
 
 # ---------------------------------------------------------------- scripts
@@ -321,15 +360,29 @@ def test_scripts_end_to_end(tok, tmp_path, monkeypatch):
     assert not (results / "h5.json").exists()
     (results / "prereg.md").write_text("prereg\n")
     (results / "prereg.sha256").write_text(hashlib.sha256(b"prereg\n").hexdigest() + "  prereg.md\n")
-    (results / "h5_mode.json").write_text(json.dumps({"mode": "confirmatory"}))
-    (results / "hcdf_validation.json").write_text(json.dumps({"passes": True}))
-    (results / "recurrence_pre.json").write_text(json.dumps({"Lr": {"ignored": False}}))
+    val = json.dumps({"passes": True}).encode()
+    (results / "hcdf_validation.json").write_bytes(val)
+    (results / "h5_mode.json").write_text(json.dumps({"mode": "confirmatory", "hcdf_validation_sha256": "0" * 64}))
     store = TokenStore(data / "pijama" / "tokens")
     rows = [(p, a, int(store.get(p)[a])) for p in store.ids("test") for a in range(1, len(store.get(p)))]
     pd.DataFrame(rows, columns=["piece_id", "abs_index", "target"]).assign(bits=1.0).to_parquet(
         tmp_path / "g20.parquet")
+    # no recurrence flags -> refuses; Lr entry missing -> refuses; stale validation sha256 -> refuses
+    (results / "h5_mode.json").write_text(json.dumps({"mode": "confirmatory",
+                                                      "hcdf_validation_sha256": hashlib.sha256(val).hexdigest()}))
+    assert ex.main(test_args) == 1
+    (results / "recurrence_pre.json").write_text(json.dumps({"L4": {"ignored": False}}))
+    assert ex.main(test_args) == 1
+    (results / "recurrence_pre.json").write_text(json.dumps({"Lr": {"ignored": False}}))
+    (results / "hcdf_validation.json").write_text(json.dumps({"passes": False}))
+    assert ex.main(test_args) == 1
+    (results / "hcdf_validation.json").write_bytes(val)
+    assert not (results / "h5.json").exists()
+    assert ex.main([*test_args[:5], "1", *test_args[6:]]) == 2  # seed 0 decides: it must be among the seeds
     assert ex.main(test_args) == 0
     h5 = json.loads((results / "h5.json").read_text())
+    assert h5["seed"] == 0 and h5["analysis_choices"] == H5_ANALYSIS_CHOICES
+    assert h5["coverage"] == 1.0 and h5["fit"]["n"] == h5["fit"]["n_pitch_rows"]
     assert h5["decision"]["mode"] == "confirmatory" and set(h5["robustness"]) == {"1"}
     assert {"fit", "placebo", "matched_gap", "secondary", "decision"} <= set(h5)
     by_type = pd.read_csv(results / "exit_by_type.csv")
