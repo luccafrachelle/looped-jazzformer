@@ -2,6 +2,7 @@
 import time
 from contextlib import nullcontext
 
+import numpy as np
 import torch
 from torch import Tensor, nn
 
@@ -99,3 +100,12 @@ def generate(model: nn.Module, prompts: Tensor, n_new: int, temperature: float =
     stats = {"mean_exit_depth": mean_depth, "tokens_per_s": out.numel() / max(elapsed, 1e-9),
              "cache_bytes": int(nbytes), "n_chunks": n_chunks, "seconds": elapsed}
     return out.cpu(), stats
+
+
+def truncate_eos(ids, eos: int) -> tuple[np.ndarray, int | None, int]:
+    """Cut a sampled continuation at its first EOS (exclusive): (kept ids, first EOS position or None, EOS count)."""
+    ids = np.asarray(ids)
+    hits = np.flatnonzero(ids == eos)
+    if len(hits) == 0:
+        return ids, None, 0
+    return ids[:hits[0]], int(hits[0]), len(hits)

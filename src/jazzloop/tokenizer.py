@@ -91,9 +91,30 @@ class Tok:
         PAD/BOS/EOS are ignored. A misplaced token counts one violation and discards any
         incomplete note; a Pitch always starts a fresh note. Never raises.
         """
+        notes, viol, _ = self._scan(ids, None)
+        return notes, viol
+
+    def decode_split(self, ids, seam: int) -> tuple[np.ndarray, np.ndarray, int, int]:
+        """Decode ids as one stream, split at token index ``seam`` (e.g. prompt | continuation).
+
+        Returns (notes before, notes after, violations before, violations after). A note belongs to the side
+        where its Duration token is (so a note straddling the seam goes after); onsets of the notes after are
+        relative to the time cursor at the seam (clipped at 0). The trailing incomplete note of the first part is
+        not a violation: the stream continues. Violations from ``seam`` onward count after.
+        """
+        notes, viol, (n_s, v_s, t_s) = self._scan(ids, seam)
+        after = notes[n_s:].copy()
+        after["onset"] = np.maximum(after["onset"].astype(np.int64) - t_s, 0)
+        return notes[:n_s], after, v_s, viol - v_s
+
+    def _scan(self, ids, seam: int | None) -> tuple[np.ndarray, int, tuple[int, int, int]]:
         notes, viol = [], 0
         t, pitch, vel = 0, None, None
-        for i in np.asarray(ids).astype(np.int64).tolist():
+        ids = np.asarray(ids).astype(np.int64).tolist()
+        at_seam = (0, 0, 0)
+        for j, i in enumerate(ids):
+            if j == seam:
+                at_seam = (len(notes), viol, t)
             if i < 0 or i >= self.vocab_size:
                 viol += 1
                 pitch = vel = None
@@ -122,9 +143,11 @@ class Tok:
                 else:
                     notes.append((t, int(self.ticks_of[i]), pitch, vel))
                 pitch = vel = None
+        if seam is not None and seam >= len(ids):
+            at_seam = (len(notes), viol, t)
         if pitch is not None:
             viol += 1
-        return np.array(notes, dtype=QNOTE_DTYPE), viol
+        return np.array(notes, dtype=QNOTE_DTYPE), viol, at_seam
 
 
 def load_tok(path="data/tokenizer/tsd10ms.json") -> Tok:

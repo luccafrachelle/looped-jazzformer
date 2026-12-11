@@ -9,9 +9,14 @@ The prompt file's split is checked against the test guard before the checkpoint 
 uses ``generate(..., seed=seed + 10_000 * s)``. ``--r`` is ignored for a GPT; with ``--exit-tau`` a looped model
 exits adaptively (``--r`` ignored).
 
-Writes <out>/p<prompt>_s<sample>.mid (the decoded continuation, 120 BPM, tpq 50), <out>/ids.npz (ids
-(N, samples, N_NEW), piece_id, offset) and <out>/stats.json (settings, per-sample generate stats, grammar
-violations per prompt and sample).
+Each sample is cut at its first EOS for decoding (ids.npz keeps the raw ids), then decoded together with its prompt
+(``Tok.decode_split``): the note straddling the prompt/continuation seam goes to the continuation, and only
+violations from the seam onward count.
+
+Writes <out>/p<prompt>_s<sample>.mid (the continuation's notes, onsets relative to the prompt's end; 120 BPM,
+tpq 50), <out>/p<prompt>_s<sample>_full.mid (prompt + continuation), <out>/ids.npz (ids (N, samples, N_NEW),
+piece_id, offset) and <out>/stats.json (settings, per-sample generate stats, grammar violations, first EOS position
+(null if none) and EOS count per prompt and sample, violation_rate = violations / decoded continuation tokens).
 """
 import argparse
 import json
@@ -21,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from jazzloop.generate import generate
+from jazzloop.generate import generate, truncate_eos
 from jazzloop.guard import check_test_access
 from jazzloop.midi_io import write_midi
 from jazzloop.model import load_checkpoint
@@ -79,14 +84,24 @@ def main(argv=None) -> int:
     ids = np.stack(ids, axis=1)  # (N, samples, n_new)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    viol = []
+    viol, eos_pos, eos_count, n_dec = [], [], [], 0
+    prompts_np = z["prompts"].astype(np.int64)
     for i in range(ids.shape[0]):
-        row = []
+        rv, rp, rc = [], [], []
         for s in range(ids.shape[1]):
-            notes, v = tok.decode(ids[i, s])
-            write_midi(notes, out / f"p{i:03d}_s{s}.mid")
-            row.append(v)
-        viol.append(row)
+            cont, pos, cnt = truncate_eos(ids[i, s], tok.eos)  # raw ids stay untruncated in ids.npz
+            seam = prompts_np.shape[1]
+            _, after, _, v = tok.decode_split(np.concatenate([prompts_np[i], cont]), seam)
+            full, _ = tok.decode(np.concatenate([prompts_np[i], cont]))
+            write_midi(after, out / f"p{i:03d}_s{s}.mid")
+            write_midi(full, out / f"p{i:03d}_s{s}_full.mid")
+            rv.append(v)
+            rp.append(pos)
+            rc.append(cnt)
+            n_dec += len(cont)
+        viol.append(rv)
+        eos_pos.append(rp)
+        eos_count.append(rc)
     np.savez(out / "ids.npz", ids=ids, piece_id=z["piece_id"], offset=z["offset"])
     depths = [st["mean_exit_depth"] for st in per_sample]
     stats = {"run": str(run), "ckpt": ckpt.name, "arch": model.cfg.arch, "prompts": str(a.prompts), "split": split,
@@ -96,8 +111,8 @@ def main(argv=None) -> int:
              "mean_exit_depth": None if depths[0] is None else float(np.mean(depths)),
              "tokens_per_s": float(np.mean([st["tokens_per_s"] for st in per_sample])),
              "cache_bytes": max(st["cache_bytes"] for st in per_sample),
-             "per_sample": per_sample, "violations": viol,
-             "violation_rate": float(np.sum(viol) / ids.size)}
+             "per_sample": per_sample, "violations": viol, "eos_pos": eos_pos, "eos_count": eos_count,
+             "n_tokens_decoded": int(n_dec), "violation_rate": float(np.sum(viol) / max(n_dec, 1))}
     (out / "stats.json").write_text(json.dumps(stats, indent=2) + "\n")
     print(f"generate: {ids.shape[0]} prompts x {a.samples} samples -> {out}")
     return 0

@@ -11,7 +11,7 @@ import torch
 
 from jazzloop import guard
 from jazzloop.corpus import TokenStore
-from jazzloop.generate import generate, sample_top_p
+from jazzloop.generate import generate, sample_top_p, truncate_eos
 from jazzloop.model import KVCache, ModelConfig, alloc_caches, build_model
 from jazzloop.tokenizer import DUR, PITCH, TIME, VEL
 
@@ -51,9 +51,10 @@ def test_cache_equals_full_gpt():
     assert caches.pos == 20
 
 
+@pytest.mark.parametrize("core_norm", ["pre", "sandwich"])
 @torch.no_grad()
-def test_cache_equals_full_looped_fixed_r():
-    m = _model("looped")
+def test_cache_equals_full_looped_fixed_r(core_norm):
+    m = _model("looped", core_norm=core_norm)
     ids = _ids(2, 20)
     full = m(ids, r=3)
     caches = alloc_caches(m, 2, 20, r=3)
@@ -70,9 +71,10 @@ def test_cache_equals_full_looped_fixed_r():
         torch.testing.assert_close(lg, full[:, t], atol=1e-4, rtol=0)
 
 
+@pytest.mark.parametrize("core_norm", ["pre", "sandwich"])
 @torch.no_grad()
-def test_adaptive_tau_zero_equals_rmax_multistep():
-    m = _model("looped")
+def test_adaptive_tau_zero_equals_rmax_multistep(core_norm):
+    m = _model("looped", core_norm=core_norm)
     r_max = 5
     ids = _ids(1, 8)
     full = m(ids, r=r_max)
@@ -197,6 +199,39 @@ def test_generated_decodes(tok):
         assert isinstance(viol, int) and viol >= 0 and len(notes) >= 0
 
 
+def _toks(tok):
+    first = lambda k: int(np.flatnonzero(tok.type_of == k)[0])  # noqa: E731
+    return first(TIME), first(PITCH), first(VEL), first(DUR)
+
+
+def test_decode_split_seam(tok):
+    T, P, V, D = _toks(tok)
+    # the prompt ends mid-note (Pitch Velocity | Duration): decoding the continuation alone loses that note
+    prompt, cont = [T, P, V, D, T, P, V], [D, T, P, V, D]
+    assert tok.decode(cont)[1] == 1 and len(tok.decode(cont)[0]) == 1
+    before, after, vb, va = tok.decode_split(prompt + cont, len(prompt))
+    full, vf = tok.decode(prompt + cont)
+    assert (len(before), len(after), vb, va, vf) == (1, 2, 0, 0, 0)
+    dt = int(tok.ticks_of[T])
+    assert after["onset"].tolist() == [0, dt]  # relative to the time cursor at the seam (2 * dt)
+    assert full["onset"].tolist() == [dt, 2 * dt, 3 * dt]
+    # a chord completed inside the prompt at the seam's time stays in the prompt
+    prompt, cont = [T, P, V, D, P, V, D], [P, V, D]
+    before, after, vb, va = tok.decode_split(prompt + cont, len(prompt))
+    assert (len(before), len(after), vb, va) == (2, 1, 0, 0)
+    # violations: before the seam vs from the seam onward
+    before, after, vb, va = tok.decode_split([V, P, V, D] + [D, P, V], 4)
+    assert (vb, va, len(after)) == (1, 2, 0)
+
+
+def test_truncate_eos(tok):
+    x = np.array([5, 6, tok.eos, 7, tok.eos, 8])
+    kept, pos, n = truncate_eos(x, tok.eos)
+    assert kept.tolist() == [5, 6] and pos == 2 and n == 2
+    kept, pos, n = truncate_eos(np.array([5, 6]), tok.eos)
+    assert kept.tolist() == [5, 6] and pos is None and n == 0
+
+
 # ---------------------------------------------------------------- scripts
 
 
@@ -292,7 +327,7 @@ def test_generate_script(tok, tmp_path, monkeypatch, capsys):
     assert not out.exists()
 
     assert gen.main([*common, "--prompts", str(tmp_path / "val_prompts.npz")]) == 0
-    assert len(list(out.glob("*.mid"))) == 6
+    assert len(list(out.glob("p*_s?.mid"))) == 6 and len(list(out.glob("p*_s?_full.mid"))) == 6
     z = np.load(out / "ids.npz")
     assert z["ids"].shape == (3, 2, 10)
     st = json.loads((out / "stats.json").read_text())
@@ -304,3 +339,35 @@ def test_generate_script(tok, tmp_path, monkeypatch, capsys):
                      "--prompts", str(tmp_path / "val_prompts.npz"), "--n-new", "5"]) == 0
     assert np.load(out2 / "ids.npz")["ids"].shape == (3, 1, 5)
     assert json.loads((out2 / "stats.json").read_text())["exit_tau"] == 1e-3
+
+
+def test_generate_script_seam_and_eos(tok, tmp_path, monkeypatch):
+    import symusic
+
+    monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
+    run = tmp_path / "runs" / "G"
+    run.mkdir(parents=True)
+    _save_ckpt(run / "final.pt", build_model(small("gpt", vocab=tok.vocab_size)))
+    T, P, V, D = _toks(tok)
+    prompts = np.array([[T, P, V, D, T, P, V], [T, P, V, D, T, P, V]], dtype=np.int64)  # both end mid-note
+    np.savez(tmp_path / "val_prompts.npz", prompts=prompts, cont=np.zeros((2, 6), np.int64),
+             piece_id=np.arange(2), offset=np.ones(2, np.int64), split=np.array("val"))
+    conts = torch.tensor([[D, T, P, V, D, T], [D, tok.eos, P, V, D, tok.eos]])
+    gen = _load_script("generate")
+    monkeypatch.setattr(gen, "generate", lambda model, prompts, n_new, **kw: (
+        conts, {"mean_exit_depth": None, "tokens_per_s": 1.0, "cache_bytes": 0, "n_chunks": 1, "seconds": 1.0}))
+    out = tmp_path / "gen" / "G"
+    assert gen.main(["--run", str(run), "--samples", "1", "--out", str(out),
+                     "--prompts", str(tmp_path / "val_prompts.npz")]) == 0
+    st = json.loads((out / "stats.json").read_text())
+    # the straddling note completes without a violation; prompt 0 ends with a lone TimeShift (no violation)
+    assert st["violations"] == [[0], [0]]
+    assert st["eos_pos"] == [[None], [1]] and st["eos_count"] == [[0], [2]]
+    assert st["n_tokens_decoded"] == 6 + 1
+    assert np.array_equal(np.load(out / "ids.npz")["ids"][:, 0], conts.numpy())  # raw ids kept
+
+    def n_notes(path):
+        return sum(len(tr.notes) for tr in symusic.Score(str(path)).tracks)
+
+    assert n_notes(out / "p000_s0.mid") == 2 and n_notes(out / "p000_s0_full.mid") == 3
+    assert n_notes(out / "p001_s0.mid") == 1 and n_notes(out / "p001_s0_full.mid") == 2  # cut at the first EOS
