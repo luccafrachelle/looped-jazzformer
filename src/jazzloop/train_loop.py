@@ -417,7 +417,10 @@ class _Run:
     def _atomic_save(self, obj, path: Path) -> None:
         self._check_disk()
         tmp = path.with_name(path.name + ".tmp")
-        torch.save(obj, tmp)
+        with open(tmp, "wb") as f:
+            torch.save(obj, f)
+            f.flush()
+            os.fsync(f.fileno())
         os.replace(tmp, path)
 
     def _full_state(self) -> dict:
@@ -540,6 +543,8 @@ class _Run:
         self.norecur_streak = self.norecur_streak + 1 if b1 - b4 < NORECUR_REL * b4 else 0
         if self.norecur_streak >= 2 and not self.norecur_alerted:
             self.norecur_alerted = True
+            if (self.dir / "ALERT_NORECUR").exists():
+                return  # written by an attempt killed before its next checkpoint
             with open(self.dir / "ALERT_NORECUR", "a") as f:
                 f.write(f"step {self.step}: {main} bpn(r=1) {b1:.4f} - bpn(r=4) {b4:.4f} < "
                         f"{NORECUR_REL:.0%} of bpn(r=4) in two consecutive slow evaluations\n")
@@ -622,10 +627,10 @@ class _Run:
         self.save_full("last.pt")
 
     def finish(self) -> dict:
+        out = self.summary("DONE")
+        (self.dir / "DONE").write_text(json.dumps(out) + "\n")  # before deleting last.pt: never neither
         for name in ("last.pt", "branch_base.pt"):
             (self.ckpt_dir / name).unlink(missing_ok=True)
-        out = self.summary("DONE")
-        (self.dir / "DONE").write_text(json.dumps(out) + "\n")
         return out
 
     def summary(self, status: str) -> dict:

@@ -234,6 +234,18 @@ def test_norecur_alert(data_dir, tmp_path, monkeypatch):
     assert (fin["step"] == 16).all()
 
 
+def test_norecur_alert_not_duplicated_on_resume(data_dir, tmp_path, monkeypatch):
+    # alert at step 6, kill at step 7, last checkpoint at step 4: the resumed run re-detects it at step 6
+    monkeypatch.setattr(train_loop, "eval_bpn", fake_eval(recur={1: 3.01, 4: 3.0, 8: 2.99}))
+    cfg = run_cfg(data_dir, "pre", total_tokens=16 * 2 * 2 * SEQ, eval_every_steps=2, slow_eval_every=1,
+                  val_sets=["aria_val"], ckpt_every=4)
+    assert train(cfg, tmp_path / "run", _stop_after=8)["status"] == "KILLED"
+    assert torch.load(tmp_path / "run" / "ckpt" / "last.pt", weights_only=True)["state"]["step"] == 4
+    assert len((tmp_path / "run" / "ALERT_NORECUR").read_text().strip().splitlines()) == 1
+    assert train(cfg, tmp_path / "run")["status"] == "DONE"
+    assert len((tmp_path / "run" / "ALERT_NORECUR").read_text().strip().splitlines()) == 1
+
+
 def test_norecur_not_raised_when_recurrence_helps(data_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(train_loop, "eval_bpn", fake_eval(recur={1: 3.2, 4: 3.0, 8: 2.95}))
     cfg = run_cfg(data_dir, "pre", total_tokens=8 * 2 * 2 * SEQ, eval_every_steps=2, slow_eval_every=1,
@@ -392,31 +404,27 @@ def test_resume_equivalence_cpu(data_dir, tmp_path):
     assert all(torch.allclose(fa[k].float(), fb[k].float(), rtol=1e-3, atol=1e-5) for k in fa)
 
 
-@pytest.mark.gpu
-# DataLoader workers fork a process that already runs CUDA threads; they only tokenize notes (no CUDA in them)
-@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
-def test_resume_equivalence(data_dir, tmp_path):
-    init = save_init(tmp_path / "init.pt", looped_cfg())
-    cfg = run_cfg(data_dir, "ft", model=looped_cfg(dropout=0.1), init_from=str(init), ckpt_every=3,
-                  branch_tol=10.0, data_workers=2, branch_epochs=[1, 2, 4], compile=True)
-    train(cfg, tmp_path / "a", device="cuda")
+def _check_branch_resume(cfg, tmp_path, device):
+    """Straight run vs kill in the constant phase and kill mid-branch (after a mid-branch checkpoint), then
+    resume: same steps, phases, r, losses and branches.csv (Review Focus 4)."""
+    train(cfg, tmp_path / "a", device=device)
     br_a = pd.read_csv(tmp_path / "a" / "branches.csv")
     assert len(br_a) == 3
     spe = int(br_a["b_step"].iloc[0])
     b3, l3 = int(br_a["b_step"].iloc[2]), int(br_a["branch_len"].iloc[2])
     assert l3 >= 3
     n_before_b3 = b3 + int(br_a["branch_len"].iloc[:2].sum())  # optimizer steps executed before branch 3
-    kills = {"const": spe + 3, "branch": n_before_b3 + l3 - 1}
+    kills = {"const": spe + 4, "branch": n_before_b3 + l3 - 1}
     for kind, k in kills.items():
         d = tmp_path / kind
-        res = train(cfg, d, _stop_after=k, device="cuda")
+        res = train(cfg, d, _stop_after=k, device=device)
         assert res["status"] == "KILLED"
         ck = torch.load(d / "ckpt" / "last.pt", weights_only=True)
         if kind == "branch":
             assert ck["state"]["in_branch"], "the kill must land after a mid-branch checkpoint"
         else:
             assert not ck["state"]["in_branch"]
-        train(cfg, d, device="cuda")
+        train(cfg, d, device=device)
         la, lb = read_log(tmp_path / "a"), read_log(d)
         assert la["step"].tolist() == lb["step"].tolist() and la["phase"].tolist() == lb["phase"].tolist()
         assert (la["r"] == lb["r"]).all()
@@ -425,6 +433,23 @@ def test_resume_equivalence(data_dir, tmp_path):
         assert br_a.drop(columns=["val_bpn"]).equals(br_b.drop(columns=["val_bpn"]))
         np.testing.assert_allclose(br_a["val_bpn"], br_b["val_bpn"], rtol=1e-4)
         assert (d / "DONE").exists()
+
+
+def test_resume_equivalence_branches_cpu(data_dir, tmp_path):
+    """JazzWindows path with CPU dropout: the loader's base-seed draw must not shift the resumed RNG stream."""
+    cfg = run_cfg(data_dir, "scr", model=looped_cfg(dropout=0.1), ckpt_every=3, branch_tol=10.0,
+                  data_workers=0, branch_epochs=[1, 2, 4])
+    _check_branch_resume(cfg, tmp_path, "cpu")
+
+
+@pytest.mark.gpu
+# DataLoader workers fork a process that already runs CUDA threads; they only tokenize notes (no CUDA in them)
+@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
+def test_resume_equivalence(data_dir, tmp_path):
+    init = save_init(tmp_path / "init.pt", looped_cfg())
+    cfg = run_cfg(data_dir, "ft", model=looped_cfg(dropout=0.1), init_from=str(init), ckpt_every=3,
+                  branch_tol=10.0, data_workers=2, branch_epochs=[1, 2, 4], compile=True)
+    _check_branch_resume(cfg, tmp_path, "cuda")
 
 
 def test_disk_guard(data_dir, tmp_path, monkeypatch):

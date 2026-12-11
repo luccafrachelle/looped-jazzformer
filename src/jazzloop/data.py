@@ -133,12 +133,19 @@ class _FromIndex(Sampler):
 def jazz_step_batches(ds: JazzWindows, start_step: int, micro_bs: int = 8, accum: int = 8,
                       workers: int = 8) -> Iterator[list]:
     """Infinite iterator; step s uses global indices [s*64, (s+1)*64) as ``accum`` (LongTensor, BoolTensor)
-    micro-batches. The result does not depend on ``workers``."""
+    micro-batches. The result does not depend on ``workers``.
+
+    The loader iterator is built eagerly, here and not at the first ``next()``: building it draws a base seed
+    from torch's CPU RNG, and the training loop restores its RNG state after calling this function.
+    """
     dl = DataLoader(ds, batch_size=micro_bs, sampler=_FromIndex(start_step * micro_bs * accum),
                     num_workers=workers, prefetch_factor=2 if workers else None)
     it = iter(dl)
-    while True:
-        yield [next(it) for _ in range(accum)]
+
+    def steps():
+        while True:
+            yield [next(it) for _ in range(accum)]
+    return steps()
 
 
 def eval_windows(ids: np.ndarray, seq_len: int = 2048, stride: int = 1024) -> list[tuple[np.ndarray, int]]:
