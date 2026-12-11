@@ -1,0 +1,4 @@
+#!/bin/sh
+# zig-based C compiler for triton/inductor stubs (no system gcc / python3-dev here)
+D="$(cd "$(dirname "$0")" && pwd)"
+exec "$D/../.venv/bin/python" -m ziglang cc -I"$D/pyinclude" "$@"
