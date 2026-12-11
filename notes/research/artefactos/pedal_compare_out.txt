@@ -1,0 +1,63 @@
+== aria_random: 800 files (792 with CC64), 1,503,297 notes, 61.7 h
+   pedal: down 68.3% of time (file mean), 32.6 presses/min, median press 0.93 s
+   offsets >50 ms before a pedal release (inside a down span): 28.8%
+   offsets within 12 ms / 50 ms of a pedal release: 43.0% / 48.0% (chance 1.4% / 6.0%); notes with onset under pedal: 58.7% within 50 ms
+   median duration, onset under pedal vs not: 0.610 vs 0.190 s (67.8% of notes start under pedal)
+   folding (MT rule) extends 1.4% of notes by >10 ms, 1.4% by >50 ms, 1.1% by >0.5 s; extension among changed p50/p90 +1.54/+6.52 s, mean +2.58 s; after folding 44.0% / 49.0% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.070 0.200 0.480 1.030 1.960 5.000  >6 s: 0.10%
+   duration p10/25/50/75/90/99 (s) folded: 0.070 0.200 0.480 1.030 1.960 5.790  >6 s: 0.93%
+   TSD tokens/note on 150 files: 3.81 without pedal tokens, 4.13 with (+0.32); skipped (tempo != 120) 0
+== aria_jazz: 600 files (597 with CC64), 1,158,446 notes, 43.0 h
+   pedal: down 61.2% of time (file mean), 38.7 presses/min, median press 0.64 s
+   offsets >50 ms before a pedal release (inside a down span): 17.3%
+   offsets within 12 ms / 50 ms of a pedal release: 41.9% / 46.8% (chance 1.6% / 6.9%); notes with onset under pedal: 65.9% within 50 ms
+   median duration, onset under pedal vs not: 0.580 vs 0.180 s (50.1% of notes start under pedal)
+   folding (MT rule) extends 0.9% of notes by >10 ms, 0.9% by >50 ms, 0.7% by >0.5 s; extension among changed p50/p90 +1.24/+5.58 s, mean +2.23 s; after folding 42.6% / 47.5% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.060 0.130 0.380 0.870 1.670 4.830  >6 s: 0.01%
+   duration p10/25/50/75/90/99 (s) folded: 0.060 0.130 0.380 0.870 1.670 4.890  >6 s: 0.52%
+   TSD tokens/note on 150 files: 3.82 without pedal tokens, 4.16 with (+0.34); skipped (tempo != 120) 0
+== kong: 2777 files (2774 with CC64), 7,128,802 notes, 218.4 h
+   pedal: down 52.6% of time (file mean), 43.0 presses/min, median press 0.47 s
+   offsets >50 ms before a pedal release (inside a down span): 17.5%
+   offsets within 12 ms / 50 ms of a pedal release: 24.9% / 37.0% (chance 1.7% / 7.2%); notes with onset under pedal: 58.4% within 50 ms
+   median duration, onset under pedal vs not: 0.477 vs 0.156 s (39.3% of notes start under pedal)
+   folding (MT rule) extends 14.1% of notes by >10 ms, 3.9% by >50 ms, 1.6% by >0.5 s; extension among changed p50/p90 +0.01/+0.60 s, mean +0.30 s; after folding 30.6% / 40.7% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.056 0.102 0.264 0.620 1.198 3.513  >6 s: 0.08%
+   duration p10/25/50/75/90/99 (s) folded: 0.059 0.105 0.277 0.643 1.247 4.029  >6 s: 0.42%
+   TSD tokens/note on 150 files: 3.73 without pedal tokens, 4.03 with (+0.30); skipped (tempo != 120) 0
+== hawthorne: 2777 files (0 with CC64), 6,333,443 notes, 221.1 h
+   duration p10/25/50/75/90/99 (s) as-is:  0.095 0.127 0.286 0.641 1.216 3.423  >6 s: 0.25%
+   duration p10/25/50/75/90/99 (s) folded: 0.095 0.127 0.286 0.641 1.216 3.423  >6 s: 0.25%
+   TSD tokens/note on 150 files: 3.67 without pedal tokens, 3.67 with (+0.00); skipped (tempo != 120) 0
+== maestro_gt: 1 files (1 with CC64), 1,379 notes, 0.0 h
+   pedal: down 86.8% of time (file mean), 39.8 presses/min, median press 1.25 s
+   offsets >50 ms before a pedal release (inside a down span): 88.1%
+   offsets within 12 ms / 50 ms of a pedal release: 0.4% / 3.4% (chance 1.6% / 6.6%); notes with onset under pedal: 3.6% within 50 ms
+   median duration, onset under pedal vs not: 0.076 vs 0.071 s (88.7% of notes start under pedal)
+   folding (MT rule) extends 89.3% of notes by >10 ms, 88.0% by >50 ms, 49.0% by >0.5 s; extension among changed p50/p90 +0.56/+1.29 s, mean +0.66 s; after folding 69.1% / 71.4% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.040 0.052 0.075 0.095 0.151 2.249  >6 s: 0.00%
+   duration p10/25/50/75/90/99 (s) folded: 0.127 0.213 0.609 1.111 1.485 2.923  >6 s: 0.00%
+   TSD tokens/note on 1 files: 3.97 without pedal tokens, 4.18 with (+0.21); skipped (tempo != 120) 0
+== keyboard: 5 files (4 with CC64), 7,970 notes, 0.3 h
+   pedal: down 50.3% of time (file mean), 47.9 presses/min, median press 0.40 s
+   offsets >50 ms before a pedal release (inside a down span): 51.2%
+   offsets within 12 ms / 50 ms of a pedal release: 1.6% / 6.9% (chance 2.3% / 9.7%); notes with onset under pedal: 15.2% within 50 ms
+   median duration, onset under pedal vs not: 0.154 vs 0.194 s (26.2% of notes start under pedal)
+   folding (MT rule) extends 54.4% of notes by >10 ms, 51.1% by >50 ms, 8.2% by >0.5 s; extension among changed p50/p90 +0.24/+0.63 s, mean +0.36 s; after folding 47.4% / 51.0% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.062 0.102 0.192 0.359 0.583 1.382  >6 s: 0.00%
+   duration p10/25/50/75/90/99 (s) folded: 0.074 0.131 0.317 0.591 0.967 2.150  >6 s: 0.19%
+   TSD tokens/note on 1 files: 3.76 without pedal tokens, 4.34 with (+0.58); skipped (tempo != 120) 4
+
+JS divergence (bits) of the TSD Duration-token distribution vs aria_random:
+   aria_jazz      neither folded 0.0097 | only aria_jazz folded 0.0156 | both folded 0.0095
+   kong           neither folded 0.0604 | only kong folded 0.0539 | both folded 0.0476
+   hawthorne      neither folded 0.4427 | only hawthorne folded 0.4427 | both folded 0.4381
+   maestro_gt     neither folded 0.4836 | only maestro_gt folded 0.0967 | both folded 0.0968
+   keyboard       neither folded 0.1624 | only keyboard folded 0.1082 | both folded 0.1055
+
+JS divergence (bits) of the TSD Duration-token distribution vs aria_jazz:
+   aria_random    neither folded 0.0097 | only aria_random folded 0.0168 | both folded 0.0095
+   kong           neither folded 0.0376 | only kong folded 0.0326 | both folded 0.0261
+   hawthorne      neither folded 0.4359 | only hawthorne folded 0.4359 | both folded 0.4309
+   maestro_gt     neither folded 0.3987 | only maestro_gt folded 0.1075 | both folded 0.1074
+   keyboard       neither folded 0.1157 | only keyboard folded 0.0830 | both folded 0.0797

@@ -1,0 +1,73 @@
+== aria_rows_tatum files 201
+  N6vote thr 0.08: 67/201 files matched (33.3%); score median 0.022
+  N8 thr 0.1: 68/201 files matched (33.8%); score median 0.026
+  both criteria: 65/201
+  distinct PiJAMA performances hit: 48  by split: Counter({'train': 40, 'test': 5, 'val': 3})
+    0.584/0.380  Aria[row 394084 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Complete Capitol Recordings (Vo | Nice Work If You Can Get It | train]
+    0.583/0.493  Aria[row 187559 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | Body And Soul | test]
+    0.574/0.454  Aria[row 272976 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | The Moon Is Low | train]
+    0.571/0.470  Aria[row 100497 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | Without A Song | test]
+    0.558/0.502  Aria[row 199345 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Complete Capitol Recordings (Vo | Aunt Hagar's Blues | train]
+    0.557/0.468  Aria[row 87651 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | I've Got The World On A String | train]
+    0.546/0.422  Aria[row 199347 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Complete Capitol Recordings (Vo | Time On My Hands (You In My Arms) | train]
+    0.541/0.424  Aria[row 350019 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | The Moon Is Low | train]
+    0.540/0.417  Aria[row 201084 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | Happy Feet | train]
+    0.528/0.461  Aria[row 369112 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | Memories Of You | train]
+    0.526/0.335  Aria[row 337659 genre=jazz perf=tatum comp=fain]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | That Old Feeling | train]
+    0.524/0.470  Aria[row 184636 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | I Don't Stand A Ghost Of A Chance W | train]
+== aria_rows_peterson files 122
+  N6vote thr 0.08: 29/122 files matched (23.8%); score median 0.023
+  N8 thr 0.1: 24/122 files matched (19.7%); score median 0.020
+  both criteria: 24/122
+  distinct PiJAMA performances hit: 15  by split: Counter({'train': 12, 'val': 2, 'test': 1})
+    0.565/0.322  Aria[row 106834 genre=jazz perf=peterson comp=jones]  ->  PiJAMA[Oscar Peterson | Tracks (Remastered) | A Child Is Born - Remastered | train]
+    0.429/0.365  Aria[row 406333 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Tracks (Remastered) | Ja-Da - Remastered | train]
+    0.418/0.290  Aria[row 252344 genre=jazz perf=peterson comp=rodgers]  ->  PiJAMA[Oscar Peterson | Tracks (Remastered) | Dancing on the Ceiling - Remastered | val]
+    0.413/0.318  Aria[row 170349 genre=jazz perf=peterson comp=peterson]  ->  PiJAMA[Oscar Peterson | Solo | Mirage - Live | train]
+    0.397/0.426  Aria[row 95030 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Tracks (Remastered) | A Little Jazz Exercise - Remastered | test]
+    0.387/0.342  Aria[row 18853 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Tracks (Remastered) | Just a Gigolo - Remastered | train]
+    0.377/0.248  Aria[row 278554 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Exclusively for My Friends -  My Fa | I Should Care - Live | val]
+    0.375/0.248  Aria[row 278553 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Exclusively for My Friends -  My Fa | I Should Care - Live | val]
+    0.372/0.229  Aria[row 63210 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Exclusively for My Friends -  My Fa | Body and Soul - Live | train]
+    0.363/0.241  Aria[row 150654 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Exclusively for My Friends -  My Fa | Who Can I Turn To - Live | train]
+    0.353/0.255  Aria[row 350816 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Solo | Sweet Georgia Brown - Live | train]
+    0.347/0.245  Aria[row 207183 genre=jazz perf=peterson comp=None]  ->  PiJAMA[Oscar Peterson | Exclusively for My Friends -  My Fa | Body and Soul - Live | train]
+== aria_rows_jarrett files 370
+  N6vote thr 0.08: 25/370 files matched (6.8%); score median 0.009
+  N8 thr 0.1: 23/370 files matched (6.2%); score median 0.004
+  both criteria: 22/370
+  distinct PiJAMA performances hit: 9  by split: Counter({'train': 8, 'val': 1})
+    0.662/0.539  Aria[row 71999 genre=jazz perf=jarrett comp=jarrett]  ->  PiJAMA[Keith Jarrett | Facing You | Ritooria | train]
+    0.608/0.273  Aria[row 191585 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Budapest Concert (Live) | Answer Me - Live | train]
+    0.593/0.398  Aria[row 271866 genre=jazz perf=jarrett comp=jarrett]  ->  PiJAMA[Keith Jarrett | Sun Bear Concerts | Encore From Tokyo | train]
+    0.586/0.420  Aria[row 223979 genre=jazz perf=jarrett comp=jarrett]  ->  PiJAMA[Keith Jarrett | Budapest Concert (Live) | Part VII - Live | train]
+    0.583/0.404  Aria[row 234458 genre=jazz perf=jarrett comp=jarrett]  ->  PiJAMA[Keith Jarrett | Budapest Concert (Live) | Part VII - Live | train]
+    0.553/0.378  Aria[row 228675 genre=jazz perf=jarrett comp=jarrett]  ->  PiJAMA[Keith Jarrett | Sun Bear Concerts | Encore From Tokyo | train]
+    0.552/0.380  Aria[row 241370 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Sun Bear Concerts | Encore From Tokyo | train]
+    0.541/0.371  Aria[row 187366 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Sun Bear Concerts | Encore From Tokyo | train]
+    0.529/0.275  Aria[row 27773 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Budapest Concert (Live) | Answer Me - Live | train]
+    0.527/0.279  Aria[row 191584 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Budapest Concert (Live) | Answer Me - Live | train]
+    0.520/0.355  Aria[row 361793 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Sun Bear Concerts | Encore From Tokyo | train]
+    0.519/0.261  Aria[row 376062 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Budapest Concert (Live) | Answer Me - Live | train]
+== aria_rows_jazz files 600
+  N6vote thr 0.08: 20/600 files matched (3.3%); score median 0.009
+  N8 thr 0.1: 21/600 files matched (3.5%); score median 0.005
+  both criteria: 20/600
+  distinct PiJAMA performances hit: 20  by split: Counter({'train': 15, 'test': 5})
+    0.817/0.746  Aria[row 300508 genre=jazz perf=None comp=mehldau]  ->  PiJAMA[Brad Mehldau | Suite -  April 2020 | IX. waiting | test]
+    0.744/0.640  Aria[row 54353 genre=jazz perf=None comp=hancock]  ->  PiJAMA[Herbie Hancock | The Piano | On Green Dolphin Street | train]
+    0.738/0.593  Aria[row 187233 genre=jazz perf=None comp=gershwin]  ->  PiJAMA[Fred Hersch | The Maybeck Recital Series, Vol. 31 | Embraceable You - Live At Maybeck R | train]
+    0.662/0.500  Aria[row 408162 genre=jazz perf=None comp=ibrahim]  ->  PiJAMA[Abdullah Ibrahim | Solotude | Mindiff | train]
+    0.651/0.465  Aria[row 187413 genre=jazz perf=evans comp=None]  ->  PiJAMA[Bill Evans | Alone | A Time For Love | train]
+    0.610/0.388  Aria[row 378060 genre=jazz perf=None comp=None]  ->  PiJAMA[Adam Birnbaum | Steinway Standards | Out of Nowhere | train]
+    0.610/0.449  Aria[row 408684 genre=jazz perf=None comp=kern]  ->  PiJAMA[Brad Mehldau | 10 Years Solo Live | I'm Old Fashioned - Live | train]
+    0.583/0.493  Aria[row 187559 genre=jazz perf=tatum comp=None]  ->  PiJAMA[Art Tatum | The Art Tatum Solo Masterpieces, Vo | Body And Soul | test]
+    0.566/0.371  Aria[row 378553 genre=jazz perf=None comp=None]  ->  PiJAMA[Beegie Adair | Best Of Beegie Adair -  Solo Piano  | I Left My Heart In San Francisco | train]
+    0.566/0.529  Aria[row 132905 genre=jazz perf=None comp=ibrahim]  ->  PiJAMA[Abdullah Ibrahim | Solotude | The Wedding | train]
+    0.551/0.314  Aria[row 132337 genre=jazz perf=None comp=jones]  ->  PiJAMA[Beegie Adair | Best Of Beegie Adair -  Solo Piano  | It Had To Be You | train]
+    0.541/0.371  Aria[row 187366 genre=jazz perf=jarrett comp=None]  ->  PiJAMA[Keith Jarrett | Sun Bear Concerts | Encore From Tokyo | train]
+== aria_rows_random files 800
+  N6vote thr 0.08: 0/800 files matched (0.0%); score median 0.009
+  N8 thr 0.1: 1/800 files matched (0.1%); score median 0.004
+  both criteria: 0/800
+  distinct PiJAMA performances hit: 0  by split: Counter()

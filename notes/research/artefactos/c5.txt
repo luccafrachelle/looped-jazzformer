@@ -1,0 +1,18 @@
+N=6 mode=abs win=0.05 vote=False
+  POS same recording (H vs K): median 0.465 p1 0.043 p5 0.185 p10 0.253
+  NEG hardest per file, excluding same-artist-same-title/same-url/same-acoustid: median 0.0109 p99 0.182 p99.9 0.402 max 0.595
+  NEG hardest per file, any other recording: p99 0.323 max 0.983
+   thr 0.03: missed positives 16/2777 (0.6%); files with a clean negative >= thr 205/2777 (7.38%)
+   thr 0.05: missed positives 28/2777 (1.0%); files with a clean negative >= thr 89/2777 (3.20%)
+   thr 0.08: missed positives 36/2777 (1.3%); files with a clean negative >= thr 51/2777 (1.84%)
+   thr 0.10: missed positives 50/2777 (1.8%); files with a clean negative >= thr 42/2777 (1.51%)
+   thr 0.15: missed positives 92/2777 (3.3%); files with a clean negative >= thr 32/2777 (1.15%)
+   thr 0.20: missed positives 166/2777 (6.0%); files with a clean negative >= thr 26/2777 (0.94%)
+     clean-neg 0.595 [Abdullah Ibrahim | Solotude | District 6 (Reprise)] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.438 [Abdullah Ibrahim | Solotude | District 6] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.364 [Brad Mehldau | 10 Years Solo Live | Get Happy - Live] <-> [Abdullah Ibrahim | Dream Time | Machopi]
+     clean-neg 0.341 [Ray Bryant | Somewhere in France | When I Look Into Your Eyes] <-> [Ray Bryant | Inimitable (Live) | When I Look in Your Eyes]
+     clean-neg 0.320 [Ray Bryant | In the Back Room (Live) | Lullaby (Live)] <-> [Ray Bryant | Inimitable (Live) | Lullaby Petite]
+     clean-neg 0.308 [Ray Bryant | Somewhere in France | In The Back Room] <-> [Ray Bryant | Plays Blues and Ballads (Piano | In De Backroom]
+     clean-neg 0.295 [Dick Hyman | Dick Hyman Plays Duke Ellingto | Clothed Woman] <-> [Dick Hyman | Century Of Jazz Piano 5cd+dvd | The Clothed Woman]
+     clean-neg 0.286 [Ray Bryant | Plays Blues and Ballads (Piano | In De Backroom] <-> [Ray Bryant | In the Back Room (Live) | In the Back Room (Live)]

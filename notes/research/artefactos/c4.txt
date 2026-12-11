@@ -1,0 +1,18 @@
+N=8 mode=int win=0.035 vote=False
+  POS same recording (H vs K): median 0.279 p1 0.017 p5 0.075 p10 0.115
+  NEG hardest per file, excluding same-artist-same-title/same-url/same-acoustid: median 0.0084 p99 0.116 p99.9 0.295 max 0.465
+  NEG hardest per file, any other recording: p99 0.208 max 0.931
+   thr 0.03: missed positives 47/2777 (1.7%); files with a clean negative >= thr 116/2777 (4.18%)
+   thr 0.05: missed positives 72/2777 (2.6%); files with a clean negative >= thr 50/2777 (1.80%)
+   thr 0.08: missed positives 154/2777 (5.5%); files with a clean negative >= thr 36/2777 (1.30%)
+   thr 0.10: missed positives 222/2777 (8.0%); files with a clean negative >= thr 32/2777 (1.15%)
+   thr 0.15: missed positives 464/2777 (16.7%); files with a clean negative >= thr 19/2777 (0.68%)
+   thr 0.20: missed positives 789/2777 (28.4%); files with a clean negative >= thr 8/2777 (0.29%)
+     clean-neg 0.465 [Abdullah Ibrahim | Solotude | District 6 (Reprise)] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.340 [Abdullah Ibrahim | Solotude | District 6] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.282 [Ray Bryant | Somewhere in France | When I Look Into Your Eyes] <-> [Ray Bryant | Inimitable (Live) | When I Look in Your Eyes]
+     clean-neg 0.250 [Abdullah Ibrahim | Dream Time | Machopi] <-> [Kenny Barron | Flight Path | Slow Grind]
+     clean-neg 0.235 [Ray Bryant | Inimitable (Live) | Lullaby Petite] <-> [Ray Bryant | In the Back Room (Live) | Lullaby (Live)]
+     clean-neg 0.234 [Ray Bryant | Somewhere in France | In The Back Room] <-> [Ray Bryant | Plays Blues and Ballads (Piano | In De Backroom]
+     clean-neg 0.187 [Chick Corea | Plays | Improvisation on Scarlatti - L] <-> [Chick Corea | Plays | Scarlatti -  Sonata in D minor]
+     clean-neg 0.179 [Ray Bryant | Plays Blues and Ballads (Piano | In De Backroom] <-> [Ray Bryant | In the Back Room (Live) | In the Back Room (Live)]

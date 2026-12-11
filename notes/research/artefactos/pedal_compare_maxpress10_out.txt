@@ -1,0 +1,32 @@
+== aria_random: 800 files (792 with CC64), 1,503,297 notes, 61.7 h
+   pedal: down 68.3% of time (file mean), 32.6 presses/min, median press 0.93 s
+   offsets >50 ms before a pedal release (inside a down span): 28.8%
+   offsets within 12 ms / 50 ms of a pedal release: 43.0% / 48.0% (chance 1.4% / 6.0%); notes with onset under pedal: 58.7% within 50 ms
+   median duration, onset under pedal vs not: 0.610 vs 0.190 s (67.8% of notes start under pedal)
+   folding (MT rule) extends 0.8% of notes by >10 ms, 0.7% by >50 ms, 0.5% by >0.5 s; extension among changed p50/p90 +0.87/+3.11 s, mean +1.28 s; after folding 43.6% / 48.6% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.070 0.200 0.480 1.030 1.960 5.000  >6 s: 0.10%
+   duration p10/25/50/75/90/99 (s) folded: 0.070 0.200 0.480 1.030 1.960 5.000  >6 s: 0.43%
+== aria_jazz: 600 files (597 with CC64), 1,158,446 notes, 43.0 h
+   pedal: down 61.2% of time (file mean), 38.7 presses/min, median press 0.64 s
+   offsets >50 ms before a pedal release (inside a down span): 17.3%
+   offsets within 12 ms / 50 ms of a pedal release: 41.9% / 46.8% (chance 1.6% / 6.9%); notes with onset under pedal: 65.9% within 50 ms
+   median duration, onset under pedal vs not: 0.580 vs 0.180 s (50.1% of notes start under pedal)
+   folding (MT rule) extends 0.6% of notes by >10 ms, 0.6% by >50 ms, 0.4% by >0.5 s; extension among changed p50/p90 +0.71/+2.87 s, mean +1.15 s; after folding 42.4% / 47.3% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.060 0.130 0.380 0.870 1.670 4.830  >6 s: 0.01%
+   duration p10/25/50/75/90/99 (s) folded: 0.060 0.130 0.380 0.870 1.670 4.840  >6 s: 0.25%
+== kong: 2777 files (2774 with CC64), 7,128,802 notes, 218.4 h
+   pedal: down 52.6% of time (file mean), 43.0 presses/min, median press 0.47 s
+   offsets >50 ms before a pedal release (inside a down span): 17.5%
+   offsets within 12 ms / 50 ms of a pedal release: 24.9% / 37.0% (chance 1.7% / 7.2%); notes with onset under pedal: 58.4% within 50 ms
+   median duration, onset under pedal vs not: 0.477 vs 0.156 s (39.3% of notes start under pedal)
+   folding (MT rule) extends 13.2% of notes by >10 ms, 3.7% by >50 ms, 1.4% by >0.5 s; extension among changed p50/p90 +0.01/+0.52 s, mean +0.20 s; after folding 30.4% / 40.6% of offsets within 12/50 ms of a release
+   duration p10/25/50/75/90/99 (s) as-is:  0.056 0.102 0.264 0.620 1.198 3.513  >6 s: 0.08%
+   duration p10/25/50/75/90/99 (s) folded: 0.059 0.105 0.277 0.642 1.245 3.871  >6 s: 0.24%
+
+JS divergence (bits) of the TSD Duration-token distribution vs aria_random:
+   aria_jazz      neither folded 0.0097 | only aria_jazz folded 0.0120 | both folded 0.0095
+   kong           neither folded 0.0604 | only kong folded 0.0534 | both folded 0.0494
+
+JS divergence (bits) of the TSD Duration-token distribution vs aria_jazz:
+   aria_random    neither folded 0.0097 | only aria_random folded 0.0124 | both folded 0.0095
+   kong           neither folded 0.0376 | only kong folded 0.0320 | both folded 0.0274

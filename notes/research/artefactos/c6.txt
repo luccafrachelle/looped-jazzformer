@@ -1,0 +1,15 @@
+N=10 mode=abs win=0.05 vote=True
+  POS same recording (H vs K): median 0.305 p1 0.009 p5 0.074 p10 0.114
+  NEG hardest per file, excluding same-artist-same-title/same-url/same-acoustid: median 0.0031 p99 0.034 p99.9 0.188 max 0.222
+  NEG hardest per file, any other recording: p99 0.124 max 0.667
+   thr 0.03: missed positives 56/2777 (2.0%); files with a clean negative >= thr 31/2777 (1.12%)
+   thr 0.05: missed positives 85/2777 (3.1%); files with a clean negative >= thr 17/2777 (0.61%)
+   thr 0.08: missed positives 160/2777 (5.8%); files with a clean negative >= thr 13/2777 (0.47%)
+   thr 0.10: missed positives 223/2777 (8.0%); files with a clean negative >= thr 9/2777 (0.32%)
+   thr 0.15: missed positives 424/2777 (15.3%); files with a clean negative >= thr 3/2777 (0.11%)
+   thr 0.20: missed positives 689/2777 (24.8%); files with a clean negative >= thr 2/2777 (0.07%)
+     clean-neg 0.222 [Chick Corea | Plays | Scarlatti -  Sonata in D minor] <-> [Chick Corea | Plays | Improvisation on Scarlatti - L]
+     clean-neg 0.180 [Abdullah Ibrahim | Dream Time | Capetown District Six] <-> [Abdullah Ibrahim | Solotude | District 6]
+     clean-neg 0.122 [Abdullah Ibrahim | Solotude | District 6 (Reprise)] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.113 [Ray Bryant | Inimitable (Live) | When I Look in Your Eyes] <-> [Ray Bryant | Somewhere in France | When I Look Into Your Eyes]
+     clean-neg 0.101 [Duke Jordan | In Copenhagen | They Way You Look Tonight] <-> [Duke Jordan | One For The Library | The Way You Look Tonight]

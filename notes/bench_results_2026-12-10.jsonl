@@ -1,0 +1,14 @@
+{"kind": "env", "torch": "2.11.0+cu128", "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU"}
+{"kind": "matmul", "M": 8192, "K": 8192, "N": 8192, "tflops": 71.9}
+{"kind": "matmul", "M": 16384, "K": 768, "N": 3072, "tflops": 68.5}
+{"kind": "matmul", "M": 16384, "K": 3072, "N": 768, "tflops": 69.5}
+{"kind": "train", "name": "gpt_d512_L8", "compile": false, "B": 16, "T": 2048, "d": 512, "params_M": 25.7, "L_eff": 8, "step_s": 0.159, "tok_per_s": 206523, "eff_tflops": 41.9, "peak_mem_GB": 5.2, "warmup_s": 1.4}
+{"kind": "train", "name": "gpt_d512_L20", "compile": false, "B": 16, "T": 2048, "d": 512, "params_M": 63.5, "L_eff": 20, "step_s": 0.395, "tok_per_s": 82887, "eff_tflops": 41.8, "peak_mem_GB": 12.4, "warmup_s": 3.2}
+{"kind": "train", "name": "gpt_d768_L12", "compile": false, "B": 16, "T": 2048, "d": 768, "params_M": 85.7, "L_eff": 12, "step_s": 0.433, "tok_per_s": 75697, "eff_tflops": 47.3, "peak_mem_GB": 11.7, "warmup_s": 3.4}
+{"kind": "train", "name": "gpt_d768_L20", "compile": false, "B": 8, "T": 2048, "d": 768, "params_M": 142.4, "L_eff": 20, "step_s": 0.359, "tok_per_s": 45670, "eff_tflops": 47.5, "peak_mem_GB": 10.5, "warmup_s": 2.9}
+{"kind": "train", "name": "loop_d768_r4_full", "compile": false, "B": 8, "T": 2048, "d": 768, "params_M": 58.6, "L_eff": 20, "step_s": 0.425, "tok_per_s": 38572, "eff_tflops": 41.2, "peak_mem_GB": 11.8, "warmup_s": 3.4}
+{"kind": "train", "name": "loop_d768_r8_k4", "compile": false, "B": 8, "T": 2048, "d": 768, "params_M": 58.6, "L_eff": 36, "step_s": 0.52, "tok_per_s": 31497, "eff_tflops": 41.5, "peak_mem_GB": 11.8, "warmup_s": 4.2}
+{"kind": "env", "torch": "2.11.0+cu128", "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU"}
+{"kind": "train", "name": "gpt_d768_L12", "compile": true, "B": 16, "T": 2048, "d": 768, "params_M": 85.7, "L_eff": 12, "step_s": 0.389, "tok_per_s": 84169, "eff_tflops": 52.6, "peak_mem_GB": 11.6, "warmup_s": 10.5}
+{"kind": "train", "name": "gpt_d768_L20", "compile": true, "B": 8, "T": 2048, "d": 768, "params_M": 142.4, "L_eff": 20, "step_s": 0.327, "tok_per_s": 50162, "eff_tflops": 52.2, "peak_mem_GB": 10.5, "warmup_s": 16.1}
+{"kind": "train", "name": "loop_d768_r4_full", "compile": true, "B": 8, "T": 2048, "d": 768, "params_M": 58.6, "L_eff": 20, "step_s": 0.314, "tok_per_s": 52115, "eff_tflops": 55.7, "peak_mem_GB": 8.8, "warmup_s": 12.9}
