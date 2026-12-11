@@ -40,7 +40,7 @@ def duplicate_edges(meta: pd.DataFrame, fp_pairs) -> list:
 
 
 def album_groups(meta: pd.DataFrame, edges) -> pd.Series:
-    """Union-find over ``artist|album`` keys, merged along ``edges``; returns a group label per row (index of meta)."""
+    """Union-find over ``artist|album`` keys, merged along ``edges``; returns per row the smallest member key of its group."""
     parent = {}
 
     def find(x):
@@ -55,7 +55,11 @@ def album_groups(meta: pd.DataFrame, edges) -> pd.Series:
         find(k)
     for i, j in edges:
         parent[find(keys[i])] = find(keys[j])
-    return pd.Series([find(k) for k in keys], index=meta.index, name="group")
+    smallest = {}  # root -> lexicographically smallest member key (independent of edge order)
+    for k in keys:
+        r = find(k)
+        smallest[r] = min(k, smallest.get(r, k))
+    return pd.Series([smallest[find(k)] for k in keys], index=meta.index, name="group")
 
 
 def album_disjoint_split(meta: pd.DataFrame, groups: pd.Series, frac: float = 0.10,
@@ -69,8 +73,9 @@ def album_disjoint_split(meta: pd.DataFrame, groups: pd.Series, frac: float = 0.
         pos[g].append(i)
     artists = meta["artist"].to_numpy()
     albums = meta["album"].to_numpy()
-    hours_of = meta["duration_sec"].astype(float).to_numpy() / 3600
-    tot = hours_of.sum()
+    secs = meta["duration_sec"].astype(float).to_numpy()
+    hours = lambda idx: sum(secs[i] for i in idx) / 3600  # seconds summed first, one division (as the reference)
+    tot = hours(range(len(meta)))
     gl = sorted(pos.values(), key=lambda idx: hashlib.sha1(
         "|".join(sorted({f"{artists[i]}|{albums[i]}" for i in idx})).encode()).hexdigest())
     artist_groups = Counter()
@@ -81,7 +86,7 @@ def album_disjoint_split(meta: pd.DataFrame, groups: pd.Series, frac: float = 0.
     held, split_h = Counter(), Counter()
     for idx in gl:
         arts = {artists[i] for i in idx}
-        h = hours_of[idx].sum()
+        h = hours(idx)
         ok = h <= max_group_hours and all(artist_groups[a] - held[a] >= 2 for a in arts)
         if ok and split_h["test"] + h <= frac * tot:
             target = "test"

@@ -27,6 +27,10 @@ def test_union_find_groups():
     assert g[0] == g[1] == g[2]
     assert g[3] == g[4]
     assert g[0] != g[3]
+    assert g[0] == "A|a1" and g[3] == "C|c1"  # smallest member key, not the union-find root
+    # edge order must not change the labels
+    g2 = album_groups(meta, edges[::-1])
+    assert g2.tolist() == g.tolist()
 
 
 def _synthetic():
@@ -69,9 +73,9 @@ def test_has_title_in_train():
 
 @pytest.mark.data
 def test_canonical_reproduced():
-    canon = Path("notes/research/artefactos/pijama_album_disjoint_split.csv")
-    out = Path("data/splits/pijama_split.csv")
-    assert out.exists()
-    a = pd.read_csv(canon)
-    b = pd.read_csv(out)
-    assert (a["album_disjoint_split"].to_numpy() == b["split"].to_numpy()).all()
+    canon = pd.read_csv("notes/research/artefactos/pijama_album_disjoint_split.csv", dtype=str)
+    out = pd.read_csv("data/splits/pijama_split.csv", dtype=str)
+    m = canon.merge(out, left_on="id", right_on="piece_id", how="outer", indicator=True)
+    assert (m["_merge"] == "both").all(), "id sets differ"
+    bad = m.loc[m["album_disjoint_split"] != m["split_recomputed"], "id"].tolist()
+    assert not bad, f"recomputed split differs from canonical for ids: {bad}"

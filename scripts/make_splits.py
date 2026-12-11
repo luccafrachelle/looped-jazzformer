@@ -4,7 +4,7 @@ usage: make_splits.py midi_hawthorne.zip midi_kong.zip pijama.csv
          [--canonical notes/research/artefactos/pijama_album_disjoint_split.csv]
          [--out data/splits] [--report results/split_check.md]
 
-Writes pijama_split.csv (piece_id, artist, album_key, title_norm, split, has_title_in_train), MANIFEST.json
+Writes pijama_split.csv (piece_id, artist, album_key, title_norm, split, has_title_in_train, split_recomputed), MANIFEST.json
 (sha256 of each split's id list) and split_check.md. If the recomputation differs from the canonical CSV,
 the canonical split is used and the differences are listed.
 """
@@ -75,7 +75,8 @@ def main(argv=None):
     title_norm = rows["title"].map(normalize_title)
     has_title = has_title_in_train(split, title_norm)
     out = pd.DataFrame(dict(piece_id=rows["id"], artist=rows["artist"], album_key=groups.to_numpy(),
-                            title_norm=title_norm, split=split, has_title_in_train=has_title))
+                            title_norm=title_norm, split=split, has_title_in_train=has_title,
+                            split_recomputed=mine.to_numpy()))
     od = Path(a.out)
     od.mkdir(parents=True, exist_ok=True)
     out.to_csv(od / "pijama_split.csv", index=False)
