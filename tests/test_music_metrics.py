@@ -334,3 +334,15 @@ def test_music_metrics_script(tmp_path, tok, tok_path):
     assert t.loc["mean", "oa"] == pytest.approx(np.nanmean(core["oa"]))
     assert t.loc["mean", "wasserstein_norm"] == pytest.approx(np.nanmean(core["wasserstein_norm"]))
     assert t.loc["pitch_mean", "oa"] > 0.5 and t.loc["pitch_mean", "wasserstein_norm"] < 0.5
+
+
+def test_music_metrics_refuses_system_named_real(tmp_path, tok_path, capsys):
+    """The system name is the --gen directory name; "real" would overwrite <out>/real.parquet."""
+    mod = _load_script("music_metrics")
+    gen = tmp_path / "gen" / "real"
+    gen.mkdir(parents=True)
+    np.savez(tmp_path / "val_prompts.npz", prompts=np.ones((1, 4), np.int64), cont=np.ones((1, 4), np.int64),
+             piece_id=np.arange(1), offset=np.ones(1, np.int64), split=np.array("val"))
+    assert mod.main(["--gen", str(gen), "--real", str(tmp_path / "val_prompts.npz"), "--out", str(tmp_path / "m"),
+                     "--tokenizer", str(tok_path)]) == 1
+    assert "real" in capsys.readouterr().err and not (tmp_path / "m").exists()

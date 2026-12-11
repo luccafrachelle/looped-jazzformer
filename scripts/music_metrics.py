@@ -9,6 +9,7 @@ prompt (``Tok.decode_split``), so the continuation's onsets are relative to the 
 Real clips are the prompt file's ``cont`` decoded the same way. Each clip gets ``clip_metrics(cont, prompt)`` plus
 ``chord_tone_ratio`` with chords estimated on the clip itself (exploratory).
 
+<sys> is the --gen directory name (never "real", which names the real continuations: exit 1).
 Writes <out>/<sys>.parquet and <out>/real.parquet (one row per clip; distributions as lists) and
 <out>/<sys>_vs_real.csv: per metric, overlap area of the KDEs and Wasserstein distance / std(real). Scalar metrics
 are compared across clips; distribution metrics (log_ioi, log_dur, top_intervals) on the values pooled over clips.
@@ -83,6 +84,10 @@ def main(argv=None) -> int:
         return 1
     tok = require_tok(a.tokenizer)
     gen_dir = Path(a.gen)
+    if gen_dir.resolve().name == "real":
+        print("music_metrics: the system is named after the --gen directory and \"real\" is taken by the real "
+              "continuations; rename it (results/gen/<G8|G20|L4|Lr_r1|Lr_r4|Lr_rstar>)", file=sys.stderr)
+        return 1
     g = np.load(gen_dir / "ids.npz")
     if not np.array_equal(g["piece_id"], z["piece_id"]):
         print("music_metrics: the generation's prompts are not this prompt file's", file=sys.stderr)
