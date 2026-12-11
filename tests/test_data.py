@@ -164,6 +164,13 @@ def test_jazz_piece_ids_and_split_guard(tmp_path, tok, monkeypatch):
     st2 = _note_store(tmp_path / "n2", [900], ["test"])
     with pytest.raises(PermissionError):
         JazzWindows(st2, tok, split="test")
+    with pytest.raises(PermissionError):  # piece_ids must not bypass the guard
+        JazzWindows(st2, tok, split="test", piece_ids=[0])
+    with pytest.raises(ValueError):  # a val row is not in split "train"
+        JazzWindows(st, tok, split="train", piece_ids=[0, 1])
+    st3 = _note_store(tmp_path / "n3", [900, 900], ["train", "test"])
+    with pytest.raises(ValueError):
+        JazzWindows(st3, tok, split="train", piece_ids=[1])
 
 
 @pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
@@ -194,7 +201,9 @@ def test_eval_windows_score_each_token_once(L):
     assert ids_t.shape == (len(wins), 2049) and mask.shape == (len(wins), 2048)
     got = ids_t[:, 1:][mask]
     np.testing.assert_array_equal(np.sort(got.numpy()), np.arange(1, L))
-    assert (ids_t[:, 1:][~mask] != -1).sum() <= 2048 * len(wins)  # padded cells are never scored
+    assert (ids_t[:, 1:][mask] != -1).all()  # every scored cell is a real token, never PAD
+    for b, (w, _) in enumerate(wins):
+        assert not mask[b, len(w) - 1:].any() and (ids_t[b, len(w):] == -1).all()  # padded tail is never scored
     assert eval_windows(np.arange(1)) == []
 
 

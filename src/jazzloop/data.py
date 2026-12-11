@@ -61,7 +61,7 @@ class JazzWindows(Dataset):
 
     Returns (ids int64 (seq_len + 1,), loss_mask bool (seq_len,)); PAD positions are masked out. BOS iff the
     window starts at note 0, EOS iff it reaches the end of the piece (PLAN 5.4). Pieces with < 2 notes are
-    excluded. ``piece_ids`` (row positions) overrides ``store.ids(split)``; with ``augment=False`` there is no
+    excluded. ``piece_ids`` (row positions) restricts ``store.ids(split)`` to a subset (others raise ValueError); with ``augment=False`` there is no
     transposition or stretch.
     """
 
@@ -70,7 +70,13 @@ class JazzWindows(Dataset):
                  piece_ids: Sequence[int] | None = None):
         self.store, self.tok, self.seq_len, self.augment, self.seed = store, tok, seq_len, augment, seed
         self.p_start, self.p_end = p_start, p_end
-        ids = store.ids(split) if piece_ids is None else np.asarray(piece_ids, dtype=np.int64)
+        allowed = store.ids(split)  # always: this is what runs the test-split guard
+        if piece_ids is None:
+            ids = allowed
+        else:
+            ids = np.asarray(piece_ids, dtype=np.int64)
+            if not np.isin(ids, allowed).all():
+                raise ValueError(f"piece_ids must all belong to split {split!r}")
         n = (store.offsets[ids + 1] - store.offsets[ids]) if len(ids) else np.zeros(0, dtype=np.int64)
         self.pieces = ids[n >= 2]
         if len(self.pieces) == 0:
