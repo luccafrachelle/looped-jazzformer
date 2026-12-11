@@ -9,3 +9,4 @@ tools/fluidsynth-env/
 *.egg-info/
 queues/*.log
 queues/*.ALERT_DISK
+.cache/
