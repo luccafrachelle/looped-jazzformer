@@ -41,6 +41,7 @@ from jazzloop.exit_analysis import (H5_ANALYSIS_CHOICES, HUGINN_TAUS, TYPE_NAMES
                                     exit_depth, fit_h5, h5_decision, iterate_stats, matched_gap, placebo_h5,
                                     secondary_h5)
 from jazzloop.model import load_checkpoint
+from jazzloop.stats import interpretation_flags
 from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
 
 TARGET_MEAN = 4.0
@@ -86,19 +87,15 @@ def _by_type_rows(stats: dict, tok: Tok, tau_star: float, seed: int) -> pd.DataF
 
 
 def recurrence_ok(results: Path) -> bool:
-    """False if Lr ignores recurrence (PLAN §7.6). results/recurrence_pre.json is required and authoritative
-    (``{"Lr": {"ignored": bool, ...}}``; FileNotFoundError / KeyError if it or the Lr entry is missing); if
-    results/recurrence_check.json exists (P25), ``recurrence_ignored`` true or ``plan == "none"`` also make it False.
-    Task 16 replaces this with ``stats.interpretation_flags``."""
+    """False if Lr ignores recurrence (PLAN §7.6, ``stats.interpretation_flags``). results/recurrence_pre.json is
+    required (FileNotFoundError; KeyError if it has no Lr ``ignored`` entry); results/recurrence_check.json (P25),
+    if present, also counts (``recurrence_ignored`` or ``plan == "none"``)."""
     pre = json.loads((results / "recurrence_pre.json").read_text())
-    if "Lr" not in pre or "ignored" not in pre["Lr"]:
-        raise KeyError("recurrence_pre.json has no Lr.ignored entry")
-    ok = not bool(pre["Lr"]["ignored"])
     check = results / "recurrence_check.json"
-    if check.exists():
-        c = json.loads(check.read_text())
-        ok = ok and not bool(c.get("recurrence_ignored", False)) and c.get("plan") != "none"
-    return bool(ok)
+    flags = interpretation_flags(json.loads(check.read_text()) if check.exists() else None, pre)
+    if "Lr" not in flags:
+        raise KeyError("recurrence_pre.json has no Lr.ignored entry")
+    return bool(flags["Lr"]["recurrence_ok"])
 
 
 def _jsonable(x):
