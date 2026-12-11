@@ -153,6 +153,7 @@ def test_make_configs_counts(mc, tmp_path):
     assert all(c["model"]["dropout"] == 0.1 and c["lr"] == pytest.approx(0.3 * LR[_arm_of(c["name"])])
                for c in fts)
 
+
     scr = _make(mc, tmp_path, "scr")
     assert len(scr) == 10 and _arm_order(scr) == list(ARMS)
     assert [c["name"] for c in scr if "G8" in c["name"] or "Lr" in c["name"]] == ["scr_G8_lr1_do0.1",
@@ -190,6 +191,11 @@ def test_make_configs_ft_uses_restarted_pre(mc, tmp_path):
     l4 = [c for c in ft if c["name"].startswith("ft_L4_")]
     assert all(c["init_from"] == "runs/pre_L4_lr2/final.pt" for c in l4)
     assert l4[0]["lr"] == pytest.approx(0.1 * LR["L4"] / 2)
+    # derived LRs are rounded: G8's factor on a pre_G8s1 LR of 7e-4 is 0.00020999999999999998 unrounded
+    _pre_run(tmp_path, "pre_G8s1", 7e-4)
+    fts = _make(mc, tmp_path, "ft_seeds")
+    assert fts[-1]["name"] == "ft_G8s1" and fts[-1]["lr"] == 0.00021
+    assert "lr: 0.00021\n" in (tmp_path / "configs" / "ft_G8s1.yaml").read_text()
     (tmp_path / "runs" / "pre_L4_lr2" / "DONE").unlink()  # restart not finished: refuse
     assert mc.main(["--phase", "ft", "--root", str(tmp_path), "--results", str(tmp_path / "results")]) != 0
 
@@ -370,19 +376,47 @@ def test_select_ft_choice_and_symlink(mc, tmp_path):
     assert link.resolve() == (tmp_path / "runs" / "ft_L4_lr0.3_do0").resolve()
     (tmp_path / "runs" / "ft_G8_lr0.1_do0" / "DONE").unlink()  # unfinished grid run: refuse
     assert sf.main(args) == 1
+    (tmp_path / "runs" / "ft_G8_lr0.1_do0" / "DONE").write_text("x\n")
+    # a real directory where a link must go: refuse before any link or json changes (no partial state)
+    (tmp_path / "results" / "ft_choice.json").unlink()
+    for a in ARMS:
+        (tmp_path / "runs" / f"ft_{a}_s0").unlink()
+    (tmp_path / "runs" / "ft_Lr_s0").mkdir()
+    assert sf.main(args) == 1
+    assert not (tmp_path / "results" / "ft_choice.json").exists()
+    assert not any((tmp_path / "runs" / f"ft_{a}_s0").is_symlink() for a in ARMS)
 
 
 # ---------------------------------------------------------------- static guard check
 
+def guard_violations(src: str) -> list[str]:
+    """Calls that could pass ``model_free=True``: the keyword with anything but literal False, and ``.ids(...)``
+    with >= 2 positional arguments (model_free positionally) or ``**`` keyword unpacking."""
+    out = []
+    for node in ast.walk(ast.parse(src)):
+        if not isinstance(node, ast.Call):
+            continue
+        for kw in node.keywords:
+            if kw.arg == "model_free" and not (isinstance(kw.value, ast.Constant) and kw.value.value is False):
+                out.append(f"line {node.lineno}: model_free keyword")
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "ids":
+            if len(node.args) >= 2:
+                out.append(f"line {node.lineno}: .ids() with {len(node.args)} positional arguments")
+            if any(kw.arg is None for kw in node.keywords):
+                out.append(f"line {node.lineno}: .ids() with ** keyword unpacking")
+    return out
+
+
 def test_model_scripts_never_bypass_guard():
-    """No model-loading script calls anything with ``model_free=True`` (docstrings may mention it)."""
+    """No model-loading script can pass ``model_free=True`` (docstrings may mention it)."""
     for name in ("evaluate", "generate", "make_prompts", "exit_analysis", "adaptive_decode", "music_metrics"):
-        tree = ast.parse((ROOT / "scripts" / f"{name}.py").read_text())
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Call):
-                for kw in node.keywords:
-                    assert kw.arg != "model_free" or (isinstance(kw.value, ast.Constant) and kw.value.value is False), \
-                        f"scripts/{name}.py:{node.lineno} passes model_free"
+        assert guard_violations((ROOT / "scripts" / f"{name}.py").read_text()) == [], name
+    # the checker itself catches every form
+    assert guard_violations("s.ids('test', model_free=True)")
+    assert guard_violations("f(model_free=flag)")
+    assert guard_violations("s.ids('all', True)")
+    assert guard_violations("s.ids('all', **kw)")
+    assert not guard_violations("s.ids('val')\ns.ids('val', model_free=False)\nf(**kw)\n'model_free=True'")
 
 
 # ---------------------------------------------------------------- run_queue
@@ -399,6 +433,8 @@ with open(trace, "a") as f:
 (root / "lrs.txt").open("a").write(f"{name} {cfg['lr']}\\n")
 codes = json.loads((root / "plan.json").read_text()).get(name, [0])
 code = codes[min(prev, len(codes) - 1)]
+if code == 2:  # crashes before creating its run directory
+    sys.exit(code)
 d = root / "runs" / name
 d.mkdir(parents=True, exist_ok=True)
 mark = {0: "DONE", 3: "DIVERGED", 4: "DISKFULL"}.get(code)
@@ -418,7 +454,8 @@ def _queue(root: Path, specs: dict, plan: dict, qname="q"):
     q.write_text("".join(f"configs/{n}.yaml\n" for n in specs))
     (root / "plan.json").write_text(json.dumps(plan))
     (root / "dummy.py").write_text(DUMMY)
-    return q, ["--root", str(root), "--cmd", f"{sys.executable} {root / 'dummy.py'} {{cfg}} {root}"]
+    return q, ["--root", str(root), "--cmd", f"{sys.executable} {root / 'dummy.py'} {{cfg}} {root}",
+               "--check-cmd", "true"]
 
 
 def _trace(root):
@@ -448,6 +485,29 @@ def test_run_queue_alert_and_restart(tmp_path):
     # a second pass: only the unmarked run (e, crashed twice) is tried again; nothing is appended again
     assert rq.main([str(q), *args]) == 0
     assert _trace(tmp_path)[8:] == ["e", "e"] and q.read_text().split() == lines
+
+
+def test_run_queue_alert_without_run_dir(tmp_path):
+    """A run that never created runs/<name>/ gets its ALERT under queues/, not a runs/ directory."""
+    rq = _script("run_queue")
+    q, args = _queue(tmp_path, {"g": "drop", "h": "drop"}, {"g": [2, 2]})
+    assert rq.main([str(q), *args]) == 0
+    assert not (tmp_path / "runs" / "g").exists()
+    assert "exit 2 twice" in (tmp_path / "queues" / "q.g.ALERT").read_text()
+    assert _trace(tmp_path) == ["g", "g", "h"]
+
+
+def test_run_queue_stops_when_check_env_fails(tmp_path):
+    rq = _script("run_queue")
+    q, args = _queue(tmp_path, {"x": "drop", "y": "drop"}, {})
+    args[args.index("--check-cmd") + 1] = "false"
+    assert rq.main([str(q), *args]) == 5
+    assert (tmp_path / "queues" / "q.ALERT_ENV").exists()
+    assert not (tmp_path / "trace.txt").exists() and not (tmp_path / "runs").exists()
+    assert not list((tmp_path / "queues").glob("*.x.ALERT"))
+    args[args.index("--check-cmd") + 1] = "true"  # fixed: the restart clears the stale alert and runs
+    assert rq.main([str(q), *args]) == 0
+    assert not (tmp_path / "queues" / "q.ALERT_ENV").exists() and _trace(tmp_path) == ["x", "y"]
 
 
 def test_run_queue_stops_on_disk(tmp_path):
@@ -524,6 +584,41 @@ def test_d_rule():
     tps = {1: 1e5, 4: 4e4, 8: 2e4, 12: 1.5e4}
     spt = {r: float(np.interp(r, list(tps), [1 / v for v in tps.values()])) for r in pmf}
     assert bench.lr_train_tps(tps) == pytest.approx(1 / sum(p * spt[r] for r, p in pmf.items()))
+
+
+def test_bench_oom_retry_outside_except(monkeypatch):
+    """An OOM is recorded and the micro-batch-4 retry runs after the except block (no live traceback pinning
+    the failed frame); other arms are not retried."""
+    import torch
+
+    bench = _script("bench")
+    calls = []
+
+    def fake(arm, r, seconds, eval_rs, micro_bs=8, accum=8):
+        calls.append((arm, r, micro_bs, accum, sys.exc_info()[0]))
+        if micro_bs == 8 and (arm, r) in (("Lr", 8), ("G20", None)):
+            raise torch.OutOfMemoryError("fake OOM")
+        return {"arm": arm, "r": r, "micro_bs": micro_bs, "accum": accum, "oom": False, "train_tok_s": 1.0,
+                "peak_reserved_gb": 23.0 if r == 8 else 10.0}
+
+    monkeypatch.setattr(bench, "_free", lambda: None)
+    rows = bench.measure(0.0, bench_fn=fake)
+    by = {(r["arm"], r["r"]): r for r in rows}
+    assert ("Lr", 8, 4, 16, None) in calls  # retried with micro 4 x accum 16, outside the except block
+    assert by[("Lr", 8)]["oom_micro8"] is True and by[("Lr", 8)]["micro_bs"] == 4
+    assert by[("G20", None)] == {"arm": "G20", "r": None, "micro_bs": 8, "oom": True}  # GPT arms: no retry
+    assert all(c[4] is None for c in calls)
+
+
+def test_bench_memory_summary():
+    bench = _script("bench")
+    rows = [{"arm": "Lr", "r": r, "oom": False, "peak_reserved_gb": p} for r, p in ((4, 13.2), (8, 22.6), (12, 21.0))]
+    m = bench.memory_summary(rows, 24.0)
+    assert m["lr_fits_micro8"] is True and m["plan_b"] is None
+    assert m["lr_peak_reserved_gb"] == 22.6 and m["lr_headroom_gb"] == pytest.approx(1.4) and m["low_headroom"]
+    rows[1] = {"arm": "Lr", "r": 8, "oom": False, "oom_micro8": True, "micro_bs": 4, "peak_reserved_gb": 15.0}
+    m = bench.memory_summary(rows, 24.0)  # the OOM at r = 8 (not r = 12) decides
+    assert m["lr_fits_micro8"] is False and m["plan_b"] == bench.PLAN_B and not m["low_headroom"]
 
 
 def test_exit_analysis_seed_run_resolves_restart(tmp_path):

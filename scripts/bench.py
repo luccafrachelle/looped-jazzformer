@@ -4,8 +4,10 @@ Measures G8, G20, L4 and Lr at r in {1, 4, 8, 12} with the real model (block-wis
 fused AdamW, micro-batch 8 x accumulation 8 x 2048) on random tokens of the vocabulary, with
 ``PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`` (set by ``import jazzloop``) and a validation pass
 (forward only, no grad) in the same process: training tok/s, validation tok/s (L4 at r = 1, 4, 8), peak memory,
-GPU power and SM clock (nvidia-smi). If Lr at r = 12 runs out of memory it is retried with micro-batch 4 x
-accumulation 16, and the plan B is reported (micro 4 x accum 16, or per-iteration activation checkpointing).
+GPU power and SM clock (nvidia-smi). If Lr at any r runs out of memory it is retried with micro-batch 4 x
+accumulation 16 (outside the except block, after freeing), ``lr_fits_micro8`` is false and the plan B is
+reported (micro 4 x accum 16, or per-iteration activation checkpointing). Also recorded: the device memory, the
+max peak reserved memory over the Lr depths and the headroom (``low_headroom`` if < 2 GB; record only).
 
 D rule (PLAN §7.3): the largest D in {1e9, 1.5e9, 2e9} whose PRE hours, summed over the 4 arms and with the
 validation included (the formula of notes/calc/budget_v2.py: Aria-val every 500 steps, PiJAMA-val and L4/Lr at
@@ -15,6 +17,7 @@ time per token over its depth distribution (linear in r between the measured dep
 Writes results/phase0_bench.json (no runs/ directory is created).
 """
 import argparse
+import gc
 import json
 import math
 import os
@@ -44,6 +47,8 @@ D_CHOICES = (1_000_000_000, 1_500_000_000, 2_000_000_000)
 BUDGET_H = 50.0
 LR_RS = (1, 4, 8, 12)
 L4_EVAL_RS = (1, 4, 8)
+LOW_HEADROOM_GB = 2.0
+COMPILE_EST_S = 45.0
 PLAN_B = "micro-batch 4 x accumulation 16 (same global batch), or per-iteration activation checkpointing"
 
 
@@ -133,94 +138,119 @@ def bench_one(arm: str, r: int | None, seconds: float, eval_rs, micro_bs: int = 
     from jazzloop.model import ModelConfig, build_model, compile_regional
     from jazzloop.train_loop import ADAM_EPS, lm_loss, param_groups
 
-    dev = torch.device("cuda")
-    torch.manual_seed(0)
-    cfg = ModelConfig(**mc.arm_model(arm))
-    model = build_model(cfg).to(dev)
-    compile_regional(model)
-    opt = torch.optim.AdamW(param_groups(model, 0.1), lr=1e-4, betas=(0.9, 0.95), eps=ADAM_EPS, fused=True)
-    torch.cuda.reset_peak_memory_stats()
-    x = torch.randint(3, cfg.vocab, (micro_bs, seq + 1), device=dev)
+    model = opt = x = gpu = None
+    try:
+        dev = torch.device("cuda")
+        torch.manual_seed(0)
+        cfg = ModelConfig(**mc.arm_model(arm))
+        model = build_model(cfg).to(dev)
+        compile_regional(model)
+        opt = torch.optim.AdamW(param_groups(model, 0.1), lr=1e-4, betas=(0.9, 0.95), eps=ADAM_EPS, fused=True)
+        torch.cuda.reset_peak_memory_stats()
+        x = torch.randint(3, cfg.vocab, (micro_bs, seq + 1), device=dev)
 
-    def step():
-        for _ in range(accum):
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                loss = lm_loss(model, x[:, :-1], x[:, 1:], r) / (micro_bs * seq * accum)
-            loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        opt.step()
-        opt.zero_grad(set_to_none=True)
-
-    t0 = time.time()
-    for _ in range(2):  # compile and warm up
-        step()
-    torch.cuda.synchronize()
-    compile_s = time.time() - t0
-    gpu = GpuSampler()
-    gpu.start()
-    n, t0 = 0, time.time()
-    while n < 2 or time.time() - t0 < seconds:
-        step()
-        n += 1
-        torch.cuda.synchronize()
-    train_s = time.time() - t0
-    gpu.halt.set()
-    gpu.join(timeout=15)
-    model.eval()
-    eval_tps = {}
-    with torch.no_grad():
-        for er in eval_rs:
-            with torch.autocast("cuda", dtype=torch.bfloat16):
-                model(x[:, :-1]) if er is None else model(x[:, :-1], er)  # warm-up (recompiles for a new r)
-            torch.cuda.synchronize()
-            t1 = time.time()
-            for _ in range(eval_batches):
+        def step():
+            for _ in range(accum):
                 with torch.autocast("cuda", dtype=torch.bfloat16):
-                    logits = model(x[:, :-1]) if er is None else model(x[:, :-1], er)
-                    torch.nn.functional.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(),
-                                                      x[:, 1:].reshape(-1))
+                    loss = lm_loss(model, x[:, :-1], x[:, 1:], r) / (micro_bs * seq * accum)
+                loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            opt.zero_grad(set_to_none=True)
+
+        t0 = time.time()
+        for _ in range(2):  # compile and warm up
+            step()
+        torch.cuda.synchronize()
+        compile_s = time.time() - t0
+        gpu = GpuSampler()
+        gpu.start()
+        n, t0 = 0, time.time()
+        while n < 2 or time.time() - t0 < seconds:
+            step()
+            n += 1
             torch.cuda.synchronize()
-            eval_tps["none" if er is None else str(er)] = eval_batches * micro_bs * seq / (time.time() - t1)
-    out = {"arm": arm, "r": r, "micro_bs": micro_bs, "accum": accum, "steps": n, "train_s": train_s,
-           "compile_s": compile_s, "train_tok_s": n * micro_bs * accum * seq / train_s, "eval_tok_s": eval_tps,
-           "peak_mem_gb": torch.cuda.max_memory_allocated() / 1e9,
-           "peak_reserved_gb": torch.cuda.max_memory_reserved() / 1e9, "oom": False, **gpu.summary()}
-    del model, opt, x
-    torch.cuda.empty_cache()
-    return out
+        train_s = time.time() - t0
+        gpu.halt.set()
+        gpu.join(timeout=15)
+        model.eval()
+        eval_tps = {}
+        with torch.no_grad():
+            for er in eval_rs:
+                with torch.autocast("cuda", dtype=torch.bfloat16):
+                    model(x[:, :-1]) if er is None else model(x[:, :-1], er)  # warm-up (recompiles for a new r)
+                torch.cuda.synchronize()
+                t1 = time.time()
+                for _ in range(eval_batches):
+                    with torch.autocast("cuda", dtype=torch.bfloat16):
+                        logits = model(x[:, :-1]) if er is None else model(x[:, :-1], er)
+                        torch.nn.functional.cross_entropy(logits.reshape(-1, logits.shape[-1]).float(),
+                                                          x[:, 1:].reshape(-1))
+                torch.cuda.synchronize()
+                eval_tps["none" if er is None else str(er)] = eval_batches * micro_bs * seq / (time.time() - t1)
+        out = {"arm": arm, "r": r, "micro_bs": micro_bs, "accum": accum, "steps": n, "train_s": train_s,
+               "compile_s": compile_s, "train_tok_s": n * micro_bs * accum * seq / train_s, "eval_tok_s": eval_tps,
+               "peak_mem_gb": torch.cuda.max_memory_allocated() / 1e9,
+               "peak_reserved_gb": torch.cuda.max_memory_reserved() / 1e9, "oom": False, **gpu.summary()}
+        return out
+    finally:  # drop the model, optimizer and batch even on OOM
+        if gpu is not None:
+            gpu.halt.set()
+        del model, opt, x
+        gc.collect()
+        torch.cuda.empty_cache()
 
 
-def measure(minutes: float) -> list[dict]:
+def plan_configs() -> list[tuple]:
+    return [("G8", None, (None,)), ("G20", None, (None,)), ("L4", 4, L4_EVAL_RS)] + [("Lr", r, (r,)) for r in LR_RS]
+
+
+def _free() -> None:
     import torch
 
-    plan = [("G8", None, (None,)), ("G20", None, (None,)), ("L4", 4, L4_EVAL_RS)]
-    plan += [("Lr", r, (r,)) for r in LR_RS]
+    gc.collect()
+    torch.cuda.empty_cache()
+
+
+def measure(minutes: float, bench_fn=None) -> list[dict]:
+    """Every config of ``plan_configs`` for minutes / n seconds each. An OOM is recorded and, for Lr, retried
+    with micro-batch 4 x accumulation 16 *outside* the except block (its traceback pins the failed frame)."""
+    import torch
+
+    bench_fn = bench_fn or bench_one
+    plan = plan_configs()
     per = minutes * 60 / len(plan)
     out = []
     for arm, r, ers in plan:
         print(f"bench: {arm} r={r} ...", flush=True)
+        res, oom = None, False
         try:
-            res = bench_one(arm, r, per, ers)
+            res = bench_fn(arm, r, per, ers)
         except torch.OutOfMemoryError:
-            torch.cuda.empty_cache()
-            res = {"arm": arm, "r": r, "micro_bs": 8, "oom": True}
+            oom = True
+        if oom:
+            _free()
             print(f"bench: {arm} r={r}: out of memory with micro-batch 8", flush=True)
+            res = {"arm": arm, "r": r, "micro_bs": 8, "oom": True}
             if arm == "Lr":
+                retry_oom = False
                 try:
-                    res = {**bench_one(arm, r, per, ers, micro_bs=4, accum=16), "oom_micro8": True}
+                    res = {**bench_fn(arm, r, per, ers, micro_bs=4, accum=16), "oom_micro8": True}
                 except torch.OutOfMemoryError:
-                    torch.cuda.empty_cache()
+                    retry_oom = True
+                if retry_oom:
+                    _free()
                     res["oom_micro4"] = True
         print(f"bench: {json.dumps(res)}", flush=True)
         out.append(res)
     return out
 
 
-def summarize(rows: list[dict]) -> dict:
+def summarize(rows: list[dict], total_mem_gb: float | None = None) -> dict:
     by = {(r["arm"], r["r"]): r for r in rows}
     if any(r.get("train_tok_s") is None for r in rows):
         missing = [f"{r['arm']} r={r['r']}" for r in rows if r.get("train_tok_s") is None]
-        return {"D": None, "error": f"no throughput for {', '.join(missing)}"}
+        return {"D": None, "error": f"no throughput for {', '.join(missing)}", **memory_summary(rows, total_mem_gb)}
     train = {"G8": by[("G8", None)]["train_tok_s"], "G20": by[("G20", None)]["train_tok_s"],
              "L4": by[("L4", 4)]["train_tok_s"],
              "Lr": lr_train_tps({r: by[("Lr", r)]["train_tok_s"] for r in LR_RS})}
@@ -228,9 +258,20 @@ def summarize(rows: list[dict]) -> dict:
           "L4": {r: by[("L4", 4)]["eval_tok_s"][str(r)] for r in L4_EVAL_RS},
           "Lr": {r: by[("Lr", r)]["eval_tok_s"][str(r)] for r in LR_RS}}
     res = d_rule(train, ev)
-    r12 = by[("Lr", 12)]
-    fits = not r12.get("oom_micro8", False) and not r12.get("oom", False)
-    return {**res, "train_tok_s": train, "lr_r12_fits_micro8": fits, "plan_b": None if fits else PLAN_B}
+    return {**res, "train_tok_s": train, **memory_summary(rows, total_mem_gb)}
+
+
+def memory_summary(rows: list[dict], total_mem_gb: float | None) -> dict:
+    """Lr fits with micro-batch 8 only if no measured r ran out of memory (the peak is not always at r = 12).
+    Headroom = device memory - max peak reserved over the Lr depths; < 2 GB is flagged (record only)."""
+    lr = [r for r in rows if r["arm"] == "Lr"]
+    fits = not any(r.get("oom") or r.get("oom_micro8") for r in lr)
+    peaks = [r["peak_reserved_gb"] for r in lr if r.get("peak_reserved_gb") is not None]
+    peak = max(peaks) if peaks else None
+    head = None if peak is None or total_mem_gb is None else total_mem_gb - peak
+    return {"lr_fits_micro8": fits, "plan_b": None if fits else PLAN_B, "total_memory_gb": total_mem_gb,
+            "lr_peak_reserved_gb": peak, "lr_headroom_gb": head,
+            "low_headroom": bool(head is not None and head < LOW_HEADROOM_GB)}
 
 
 def main(argv=None) -> int:
@@ -244,8 +285,12 @@ def main(argv=None) -> int:
         print("bench: needs a CUDA GPU", file=sys.stderr)
         return 1
     torch.set_float32_matmul_precision("high")
+    n = len(plan_configs())
+    print(f"bench: {n} configs x {a.minutes * 60 / n:.0f} s timed = {a.minutes:g} min, plus compile/warm-up and "
+          f"validation (~{COMPILE_EST_S:.0f} s per config): expect ~{a.minutes + n * COMPILE_EST_S / 60:.0f} min "
+          f"in total", flush=True)
     rows = measure(a.minutes)
-    summ = summarize(rows)
+    summ = summarize(rows, torch.cuda.get_device_properties(0).total_memory / 1e9)
     out = {"date": time.strftime("%Y-%m-%d %H:%M:%S"), "minutes": a.minutes, "env": env_info(),
            "lr_r_pmf": lr_pmf(), **summ, "configs": rows}
     p = Path(a.out)
@@ -253,7 +298,9 @@ def main(argv=None) -> int:
     p.write_text(json.dumps(out, indent=2, default=str) + "\n")
     print(f"bench: D = {summ['D']}; hours {json.dumps(summ.get('hours'))}")
     if summ.get("plan_b"):
-        print(f"bench: Lr at r = 12 does not fit with micro-batch 8: plan B = {PLAN_B}")
+        print(f"bench: Lr does not fit with micro-batch 8: plan B = {PLAN_B}")
+    if summ.get("low_headroom"):
+        print(f"bench: low memory headroom for Lr: {summ['lr_headroom_gb']:.1f} GB (< {LOW_HEADROOM_GB:g} GB)")
     print(f"bench: wrote {p}")
     return 0
 

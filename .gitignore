@@ -10,3 +10,5 @@ tools/fluidsynth-env/
 queues/*.log
 queues/*.ALERT_DISK
 .cache/
+queues/*.ALERT_ENV
+queues/*.ALERT

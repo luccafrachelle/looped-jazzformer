@@ -69,6 +69,11 @@ def arm_model(arm: str, inj: dict | None = None, dropout: float = 0.0) -> dict:
     return {**m, "bptt_max": 8, "init_depth": 20, **(inj or ORIGINAL), "dropout": float(dropout)}
 
 
+def round_lr(x: float) -> float:
+    """Derived LRs (factor x PRE LR, G8-s1's factor, halving) to 6 significant digits: no float noise in yaml."""
+    return float(f"{float(x):.6g}")
+
+
 def _g(x: float) -> str:
     return f"{x:g}"
 
@@ -83,7 +88,7 @@ def sweep_name(arm: str, lr: float, planb: bool = False) -> str:
 
 def sweep_cfg(arm: str, lr: float, planb: bool = False) -> dict:
     return {"name": sweep_name(arm, lr, planb), "regime": "sweep", "model": arm_model(arm, PLANB if planb else None),
-            "lr": float(lr), "warmup_steps": WARMUP["sweep"], "total_tokens": SWEEP_TOKENS, "train_set": "aria",
+            "lr": round_lr(lr), "warmup_steps": WARMUP["sweep"], "total_tokens": SWEEP_TOKENS, "train_set": "aria",
             "on_diverge": "drop"}
 
 
@@ -165,7 +170,7 @@ def phase_pre(root, results) -> list[dict]:
     lr, inj = _json(results, "lr_choice.json"), injection(results)
 
     def cfg(name, arm, model_seed):
-        return {"name": name, "regime": "pre", "model": _model_for(arm, inj), "lr": float(lr[arm]),
+        return {"name": name, "regime": "pre", "model": _model_for(arm, inj), "lr": round_lr(lr[arm]),
                 "warmup_steps": WARMUP["pre"], "total_tokens": int(D), "train_set": "aria",
                 "model_seed": model_seed, "final_dtype": "fp32", "keep_decay_start": True, "on_diverge": "halve_lr"}
 
@@ -173,13 +178,13 @@ def phase_pre(root, results) -> list[dict]:
 
 
 def _ft(name, arm, inj, lr, dropout, init_from, seed, on_diverge) -> dict:
-    return {"name": name, "regime": "ft", "model": _model_for(arm, inj, dropout), "lr": float(lr),
+    return {"name": name, "regime": "ft", "model": _model_for(arm, inj, dropout), "lr": round_lr(lr),
             "warmup_steps": WARMUP["ft"], "branch_epochs": FT_EPOCHS, "train_set": "pijama", "augment": True,
             "seed": seed, "init_from": init_from, "on_diverge": on_diverge}
 
 
 def _scr(name, arm, inj, lr, dropout, seed, on_diverge) -> dict:
-    return {"name": name, "regime": "scr", "model": _model_for(arm, inj, dropout), "lr": float(lr),
+    return {"name": name, "regime": "scr", "model": _model_for(arm, inj, dropout), "lr": round_lr(lr),
             "warmup_steps": WARMUP["scr"], "branch_epochs": SCR_EPOCHS, "train_set": "pijama", "augment": True,
             "train_subset_tokens": SCR_SUBSET_TOKENS, "seed": seed, "on_diverge": on_diverge}
 

@@ -4,7 +4,8 @@ For every arm, among its grid runs runs/<regime>_<arm>_lr<f>_do<p> that are DONE
 out of the selection), the run whose best branch has the lowest PiJAMA-val bpn (branches.csv; Lr at r = 4) wins.
 Writes results/<regime>_choice.json (P25: ``{arm: {run, lr, dropout, branch_epoch, val_bpn, tokens_seen}}``,
 tokens up to the chosen checkpoint) and points the symlink runs/<regime>_<arm>_s0 at the chosen run (the later
-steps use that name, e.g. runs/ft_Lr_s0). Idempotent. Exit 1 if a grid run is unfinished or an arm has no
+steps use that name, e.g. runs/ft_Lr_s0). Every link is checked before any is made, and the json is
+written after the links. Idempotent. Exit 1 if a grid run is unfinished or an arm has no
 finished run.
 """
 import argparse
@@ -69,10 +70,16 @@ def choose(runs: Path, regime: str, arm: str) -> dict:
             "branch_epoch": int(be) if be == int(be) else be, "val_bpn": b["val_bpn"], "tokens_seen": b["tokens_seen"]}
 
 
+def check_link(runs: Path, name: str, target: str) -> None:
+    p = runs / name
+    if (p.exists() or p.is_symlink()) and not p.is_symlink():
+        raise Incomplete(f"{p} exists and is not a symlink")
+    if not (runs / target).is_dir():
+        raise Incomplete(f"link target {runs / target} is not a directory")
+
+
 def link(runs: Path, name: str, target: str) -> None:
     p = runs / name
-    if p.exists() and not p.is_symlink():
-        raise Incomplete(f"{p} exists and is not a symlink")
     tmp = runs / f".{name}.tmp"
     tmp.unlink(missing_ok=True)
     tmp.symlink_to(target)
@@ -89,12 +96,14 @@ def main(argv=None) -> int:
     results, runs = (Path(a.results) if a.results else root / "results"), root / "runs"
     try:
         out = {arm: choose(runs, a.regime, arm) for arm in mc.ARMS}
-        for arm, c in out.items():
-            link(runs, f"{a.regime}_{arm}_s0", c["run"])
+        for arm, c in out.items():  # validate every link before touching any (no partial state)
+            check_link(runs, f"{a.regime}_{arm}_s0", c["run"])
     except Incomplete as e:
         print(f"select_ft: {e}", file=sys.stderr)
         return 1
-    results.mkdir(parents=True, exist_ok=True)
+    for arm, c in out.items():
+        link(runs, f"{a.regime}_{arm}_s0", c["run"])
+    results.mkdir(parents=True, exist_ok=True)  # the json last: it exists only once every link points right
     (results / f"{a.regime}_choice.json").write_text(json.dumps(out, indent=2) + "\n")
     for arm, c in out.items():
         print(f"select_ft: {arm}: {c['run']} (branch epoch {c['branch_epoch']}, val bpn {c['val_bpn']:.4f}) "
