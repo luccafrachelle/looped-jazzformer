@@ -35,3 +35,10 @@ def make_midi_bytes(notes, tpq=384, tempos=((0, 120.0),), cc64=None):
         tracks[0].controls.append(symusic.ControlChange(time=int(tick), number=64, value=int(val)))
     sc.tracks.extend(tracks)
     return sc.dumps_midi()
+
+
+@pytest.fixture(scope="session")
+def tok():
+    from jazzloop.tokenizer import Tok, build_tokenizer
+
+    return Tok(build_tokenizer())
