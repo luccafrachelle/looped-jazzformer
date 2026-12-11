@@ -30,7 +30,7 @@ from jazzloop import guard
 from jazzloop.corpus import TokenStore
 from jazzloop.exit_analysis import exit_depth
 from jazzloop.model import alloc_caches, load_checkpoint
-from jazzloop.tokenizer import PITCH, Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import PITCH, require_tok
 
 LN2 = float(np.log(2.0))
 
@@ -86,12 +86,12 @@ def main(argv=None) -> int:
     except PermissionError as e:
         print(f"adaptive_decode: {e}", file=sys.stderr)
         return 1
+    tok = require_tok(a.tokenizer)
     try:
         tau = float(json.loads((results / "tau.json").read_text())["tau_star"])
     except (FileNotFoundError, KeyError) as e:
         print(f"adaptive_decode: missing results/tau.json ({e})", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
     ids = ids[np.random.default_rng(a.seed).permutation(len(ids))]
     ids = [int(i) for i in ids if store.lengths[i] >= 2][:a.n_windows]
     ckpt = run / f"{a.ckpt}.pt" if a.ckpt else next((p for p in (run / "best.pt", run / "final.pt") if p.exists()),

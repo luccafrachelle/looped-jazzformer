@@ -1,4 +1,6 @@
 """MidiTok TSD tokenizer at 10 ms resolution, plus lookup tables and a robust own decoder."""
+from pathlib import Path
+
 import miditok
 import numpy as np
 from miditok import TSD, TokenizerConfig
@@ -152,3 +154,14 @@ class Tok:
 
 def load_tok(path="data/tokenizer/tsd10ms.json") -> Tok:
     return Tok(TSD(params=str(path)))
+
+
+def require_tok(path="data/tokenizer/tsd10ms.json") -> Tok:
+    """``load_tok(path)``, or exit 1 with a message if the file is missing.
+
+    Scripts never fall back to a freshly built tokenizer: a different vocabulary would silently corrupt results.
+    """
+    if not Path(path).is_file():
+        raise SystemExit(f"tokenizer {path} not found: build it with scripts/build_tokenizer.py "
+                         "or pass --tokenizer")
+    return load_tok(path)

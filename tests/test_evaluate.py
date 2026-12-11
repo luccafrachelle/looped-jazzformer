@@ -145,7 +145,7 @@ def test_piece_subset_and_real_models(tok, tmp_path):
     assert not np.allclose(d1["bits_total"], d3["bits_total"])
 
 
-def test_evaluate_script_guard(tmp_path, monkeypatch, capsys):
+def test_evaluate_script_guard(tok_path, tmp_path, monkeypatch, capsys):
     """Review Focus 5: a test split before the preregistration exits 1 and writes nothing."""
     results = tmp_path / "results"
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
@@ -157,7 +157,7 @@ def test_evaluate_script_guard(tmp_path, monkeypatch, capsys):
     small = dict(d=64, n_heads=1, d_ff=128, ctx=16)
     _save_ckpt(run / "final.pt", build_model(ModelConfig(arch="gpt", n_layers=1, **small)))
     ev = _load_script("evaluate")
-    common = ["--run", str(run), "--data", str(data), "--seq-len", "16", "--stride", "8"]
+    common = ["--run", str(run), "--data", str(data), "--seq-len", "16", "--stride", "8", "--tokenizer", str(tok_path)]
     for split in ("test", "test_title_disjoint", "jtd_eval"):
         assert ev.main([*common, "--split", split]) == 1
         assert "bloqueado" in capsys.readouterr().err
@@ -175,7 +175,7 @@ def _save_ckpt(path, model):
     torch.save({"model": model.state_dict(), "model_cfg": dataclasses.asdict(model.cfg)}, path)
 
 
-def test_evaluate_script_writes(tok, tmp_path, monkeypatch):
+def test_evaluate_script_writes(tok, tok_path, tmp_path, monkeypatch):
     monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
     data = tmp_path / "corpus"
     _store(data / "pijama" / "tokens", [40, 25, 30, 18], splits=["train", "val", "val", "train"])
@@ -186,7 +186,7 @@ def test_evaluate_script_writes(tok, tmp_path, monkeypatch):
     lp.mkdir(parents=True)
     _save_ckpt(g / "final.pt", build_model(ModelConfig(arch="gpt", n_layers=1, **small)))
     _save_ckpt(lp / "best.pt", build_model(ModelConfig(arch="looped", prelude=1, core=1, coda=1, **small)))
-    common = ["--split", "val", "--data", str(data), "--seq-len", "16", "--stride", "8"]
+    common = ["--split", "val", "--data", str(data), "--seq-len", "16", "--stride", "8", "--tokenizer", str(tok_path)]
     assert ev.main(["--run", str(g), *common, "--per-token", "--ngram"]) == 0
     assert ev.main(["--run", str(lp), "--ckpt", "best", *common, "--r", "1,2"]) == 0
     names = sorted(p.name for p in (g / "eval").iterdir())  # P21: GPT files carry no r suffix

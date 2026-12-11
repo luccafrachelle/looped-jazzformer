@@ -30,7 +30,7 @@ from jazzloop.generate import generate, truncate_eos
 from jazzloop.guard import check_test_access
 from jazzloop.midi_io import write_midi
 from jazzloop.model import load_checkpoint
-from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import require_tok
 
 SAMPLE_SEED_STRIDE = 10_000
 
@@ -60,13 +60,13 @@ def main(argv=None) -> int:
     except PermissionError as e:
         print(f"generate: {e}", file=sys.stderr)
         return 1
+    tok = require_tok(a.tokenizer)
     run = Path(a.run)
     ckpt = run / f"{a.ckpt}.pt" if a.ckpt else next((p for p in (run / "best.pt", run / "final.pt") if p.exists()),
                                                      run / "best.pt")
     if not ckpt.exists():
         print(f"generate: no checkpoint {ckpt}", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = load_checkpoint(ckpt, device)
     looped = model.cfg.arch == "looped"

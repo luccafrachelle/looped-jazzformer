@@ -270,14 +270,15 @@ def _prereg(results):
     (results / "prereg.sha256").write_text(hashlib.sha256(b"prereg\n").hexdigest() + "  prereg.md\n")
 
 
-def test_make_prompts_guard_and_boundaries(tok, tmp_path, monkeypatch, capsys):
+def test_make_prompts_guard_and_boundaries(tok, tok_path, tmp_path, monkeypatch, capsys):
     results = tmp_path / "results"
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
     data = tmp_path / "corpus"
     store = _corpus(tok, data, ["train", "val", "val", "test", "test", "val"])
     mp = _load_script("make_prompts")
     out = tmp_path / "prompts"
-    common = ["--data", str(data), "--out", str(out), "--n", "2", "--len", "20", "--cont", "30"]
+    common = ["--data", str(data), "--out", str(out), "--n", "2", "--len", "20", "--cont", "30",
+              "--tokenizer", str(tok_path)]
     assert mp.main([*common, "--split", "test"]) == 1
     assert "bloqueado" in capsys.readouterr().err
     assert not out.exists()
@@ -307,7 +308,7 @@ def _save_ckpt(path, model):
     torch.save({"model": model.state_dict(), "model_cfg": dataclasses.asdict(model.cfg)}, path)
 
 
-def test_generate_script(tok, tmp_path, monkeypatch, capsys):
+def test_generate_script(tok, tok_path, tmp_path, monkeypatch, capsys):
     results = tmp_path / "results"
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
     run = tmp_path / "runs" / "L"
@@ -321,7 +322,8 @@ def test_generate_script(tok, tmp_path, monkeypatch, capsys):
                  piece_id=np.arange(3), offset=np.ones(3, np.int64), split=np.array(split))
     gen = _load_script("generate")
     out = tmp_path / "gen" / "L4"
-    common = ["--run", str(run), "--r", "2", "--samples", "2", "--out", str(out), "--max-batch", "2"]
+    common = ["--run", str(run), "--r", "2", "--samples", "2", "--out", str(out), "--max-batch", "2",
+              "--tokenizer", str(tok_path)]
     assert gen.main([*common, "--prompts", str(tmp_path / "test_prompts.npz")]) == 1
     assert "bloqueado" in capsys.readouterr().err
     assert not out.exists()
@@ -336,12 +338,12 @@ def test_generate_script(tok, tmp_path, monkeypatch, capsys):
 
     out2 = tmp_path / "gen" / "Lad"
     assert gen.main(["--run", str(run), "--exit-tau", "1e-3", "--r-max", "4", "--samples", "1", "--out", str(out2),
-                     "--prompts", str(tmp_path / "val_prompts.npz"), "--n-new", "5"]) == 0
+                     "--prompts", str(tmp_path / "val_prompts.npz"), "--n-new", "5", "--tokenizer", str(tok_path)]) == 0
     assert np.load(out2 / "ids.npz")["ids"].shape == (3, 1, 5)
     assert json.loads((out2 / "stats.json").read_text())["exit_tau"] == 1e-3
 
 
-def test_generate_script_seam_and_eos(tok, tmp_path, monkeypatch):
+def test_generate_script_seam_and_eos(tok, tok_path, tmp_path, monkeypatch):
     import symusic
 
     monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
@@ -358,7 +360,7 @@ def test_generate_script_seam_and_eos(tok, tmp_path, monkeypatch):
         conts, {"mean_exit_depth": None, "tokens_per_s": 1.0, "cache_bytes": 0, "n_chunks": 1, "seconds": 1.0}))
     out = tmp_path / "gen" / "G"
     assert gen.main(["--run", str(run), "--samples", "1", "--out", str(out),
-                     "--prompts", str(tmp_path / "val_prompts.npz")]) == 0
+                     "--prompts", str(tmp_path / "val_prompts.npz"), "--tokenizer", str(tok_path)]) == 0
     st = json.loads((out / "stats.json").read_text())
     # the straddling note completes without a violation; prompt 0 ends with a lone TimeShift (no violation)
     assert st["violations"] == [[0], [0]]

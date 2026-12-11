@@ -300,7 +300,7 @@ def test_validate_hcdf_script(tmp_path, monkeypatch):
         assert k in res
 
 
-def test_music_metrics_script(tmp_path, tok):
+def test_music_metrics_script(tmp_path, tok, tok_path):
     rng = np.random.default_rng(0)
     P, C = [], []
     for _ in range(3):
@@ -319,7 +319,7 @@ def test_music_metrics_script(tmp_path, tok):
     mod = _load_script("music_metrics")
     out = tmp_path / "metrics"
     assert mod.main(["--gen", str(gen), "--real", str(prompts), "--out", str(out),
-                     "--tokenizer", str(tmp_path / "missing.json")]) == 0
+                     "--tokenizer", str(tok_path)]) == 0
     import pandas as pd
 
     g, r = pd.read_parquet(out / "G8.parquet"), pd.read_parquet(out / "real.parquet")

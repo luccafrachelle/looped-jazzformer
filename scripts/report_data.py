@@ -21,7 +21,7 @@ import jazzloop.guard as guard
 from jazzloop.aria import HELDOUT_SPLITS, HIST_EDGES
 from jazzloop.corpus import TokenStore
 from jazzloop.fingerprint import FP_MAIN, FP_NOVOTE
-from jazzloop.tokenizer import PITCH, TIME, Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import PITCH, TIME, Tok, require_tok
 
 BAND = (0.04, 0.08)
 WARN_LO, WARN_HI, WARN_FRAC = 0.3, 0.5, 0.02
@@ -203,9 +203,9 @@ def main(argv=None) -> int:
     ap.add_argument("--tokenizer", default="data/tokenizer/tsd10ms.json")
     ap.add_argument("--results", default=None, help="default: the project's results/ (jazzloop.guard.RESULTS_DIR)")
     a = ap.parse_args(argv)
+    tok = require_tok(a.tokenizer)
     results = Path(a.results) if a.results else guard.RESULTS_DIR
     results.mkdir(parents=True, exist_ok=True)
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
     st = TokenStore(a.aria)
     p = st.pieces
     rm = Path(a.fingerprint) / "ref_meta.parquet"

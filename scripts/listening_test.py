@@ -297,7 +297,7 @@ def build(a) -> int:
     from jazzloop.corpus import TokenStore
     from jazzloop.guard import check_test_access
     from jazzloop.midi_io import write_midi
-    from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
+    from jazzloop.tokenizer import require_tok
     import render_audio
 
     z = np.load(a.prompts)
@@ -309,7 +309,7 @@ def build(a) -> int:
     except PermissionError as e:
         print(f"listening_test: {e}", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
+    tok = require_tok(a.tokenizer)
     gens = {"G20": Path(a.gen_g20), "L4": Path(a.gen_l4), "Lr@r*": Path(a.gen_lr)}
     avail = set(range(len(z["prompts"])))
     for g in gens.values():

@@ -29,7 +29,7 @@ from jazzloop.data import fixed_subset
 from jazzloop.evaluate import aggregate, evaluate_pieces, summarize
 from jazzloop.model import load_checkpoint
 from jazzloop.ngram import KneserNey4, UnigramByType
-from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import require_tok
 
 SPLITS = {"val": "pijama", "train_subset": "pijama", "test": "pijama", "test_title_disjoint": "pijama",
           "jtd_eval": "jtd", "aria_val": "aria", "aria_test": "aria"}
@@ -100,13 +100,13 @@ def main(argv=None) -> int:
     except PermissionError as e:
         print(f"evaluate: {e}", file=sys.stderr)
         return 1
+    tok = require_tok(a.tokenizer)
 
     ckpt = run / f"{a.ckpt}.pt" if a.ckpt else next((p for p in (run / "best.pt", run / "final.pt") if p.exists()),
                                                      run / "best.pt")
     if not ckpt.exists():
         print(f"evaluate: no checkpoint {ckpt}", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model = load_model(ckpt, device)
     out = run / "eval"

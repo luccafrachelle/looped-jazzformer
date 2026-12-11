@@ -204,7 +204,7 @@ def test_make_fragment_window(lt, corpus):
     assert len(frag) > 0
 
 
-def test_build_and_analyze(lt, corpus, tmp_path_factory):
+def test_build_and_analyze(lt, corpus, tok_path, tmp_path_factory):
     root, tok, _ = corpus
     fs = _fake_fluidsynth(root / "fs")
     sf2 = root / "x.sf2"
@@ -212,7 +212,7 @@ def test_build_and_analyze(lt, corpus, tmp_path_factory):
     out = root / "listening"
     args = ["build", "--prompts", str(root / "val_prompts.npz"), "--gen-g20", str(root / "gen/g20"),
             "--gen-l4", str(root / "gen/l4"), "--gen-lr", str(root / "gen/lr"), "--listeners", "3", "--n-prompts", "5",
-            "--out", str(out), "--data", str(root / "data"), "--tokenizer", str(root / "none.json"),
+            "--out", str(out), "--data", str(root / "data"), "--tokenizer", str(tok_path),
             "--sf2", str(sf2), "--fluidsynth", str(fs)]
     assert lt.main(args) == 0
     design = pd.read_csv(out / "design.csv")

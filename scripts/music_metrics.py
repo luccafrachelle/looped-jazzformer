@@ -25,7 +25,7 @@ import pandas as pd
 from jazzloop.generate import truncate_eos
 from jazzloop.guard import check_test_access
 from jazzloop.music_metrics import chord_tone_ratio, clip_metrics, estimate_chords, overlap_area, wasserstein_norm
-from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import require_tok
 
 DIST_KEYS = ("log_ioi", "log_dur", "top_intervals")
 # The PLAN §8.4 metrics (the keys of clip_metrics): only these enter the mean row.
@@ -81,12 +81,12 @@ def main(argv=None) -> int:
     except PermissionError as e:
         print(f"music_metrics: {e}", file=sys.stderr)
         return 1
+    tok = require_tok(a.tokenizer)
     gen_dir = Path(a.gen)
     g = np.load(gen_dir / "ids.npz")
     if not np.array_equal(g["piece_id"], z["piece_id"]):
         print("music_metrics: the generation's prompts are not this prompt file's", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
     prompts = z["prompts"].astype(np.int64)
     real = _frame([_row(tok, prompts[i], z["cont"][i].astype(np.int64), system="real", prompt=i, sample=0,
                         piece_id=int(z["piece_id"][i])) for i in range(len(prompts))])

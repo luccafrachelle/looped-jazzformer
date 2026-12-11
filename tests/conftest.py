@@ -42,3 +42,13 @@ def tok():
     from jazzloop.tokenizer import Tok, build_tokenizer
 
     return Tok(build_tokenizer())
+
+
+@pytest.fixture(scope="session")
+def tok_path(tmp_path_factory):
+    """The TSD-10ms tokenizer saved to a file (scripts refuse a missing --tokenizer)."""
+    from jazzloop.tokenizer import build_tokenizer
+
+    p = tmp_path_factory.mktemp("tokenizer") / "tsd10ms.json"
+    build_tokenizer().save(p)
+    return p

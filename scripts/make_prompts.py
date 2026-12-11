@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from jazzloop.corpus import TokenStore
-from jazzloop.tokenizer import DUR, PITCH, TIME, Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import DUR, PITCH, TIME, Tok, require_tok
 
 
 def boundaries(x: np.ndarray, tok: Tok, need: int) -> np.ndarray:
@@ -49,7 +49,7 @@ def main(argv=None) -> int:
     except PermissionError as e:
         print(f"make_prompts: {e}", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
+    tok = require_tok(a.tokenizer)
     need = a.len + a.cont
     cands = {int(i): b for i in ids if len(b := boundaries(np.asarray(store.get(int(i))), tok, need))}
     if len(cands) < a.n:

@@ -335,7 +335,7 @@ def _save_ckpt(path, model):
     torch.save({"model": model.state_dict(), "model_cfg": dataclasses.asdict(model.cfg)}, path)
 
 
-def test_scripts_end_to_end(tok, tmp_path, monkeypatch):
+def test_scripts_end_to_end(tok, tok_path, tmp_path, monkeypatch):
     results = tmp_path / "results"
     results.mkdir()
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
@@ -348,7 +348,7 @@ def test_scripts_end_to_end(tok, tmp_path, monkeypatch):
         _save_ckpt(runs / f"ft_Lr_s{s}" / "best.pt",
                    build_model(ModelConfig(arch="looped", prelude=1, core=1, coda=1, adapter_init="random", **small)))
     ex = _load_script("exit_analysis")
-    common = ["--data", str(data), "--seq-len", "32", "--stride", "16", "--r-max", "6"]
+    common = ["--data", str(data), "--seq-len", "32", "--stride", "16", "--r-max", "6", "--tokenizer", str(tok_path)]
     assert ex.main(["--run", str(runs / "ft_Lr_s0"), "--split", "val", "--calibrate", *common]) == 0
     tau = json.loads((results / "tau.json").read_text())
     assert {"tau_star", "target_mean", "mean_depth", "by_type", "huginn"} <= set(tau)
@@ -389,7 +389,7 @@ def test_scripts_end_to_end(tok, tmp_path, monkeypatch):
     assert set(by_type["seed"]) == {0, 1} and "pitch" in set(by_type["type"])
     ad = _load_script("adaptive_decode")
     assert ad.main(["--run", str(runs / "ft_Lr_s0"), "--data", str(data), "--n-windows", "2", "--win-len", "16",
-                    "--r-max", "6"]) == 0
+                    "--r-max", "6", "--tokenizer", str(tok_path)]) == 0
     a = json.loads((results / "adaptive.json").read_text())
     assert a["n_windows"] == 2 and a["tau"] == tau["tau_star"]
     assert {"corr_pearson", "bpn_adaptive", "mean_depth_adaptive", "bpn_fixed_same_mean", "seconds_adaptive"} <= set(a)

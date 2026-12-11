@@ -628,3 +628,45 @@ def test_exit_analysis_seed_run_resolves_restart(tmp_path):
     _pre_run(tmp_path, "ft_Lr_s1_lr2", 5e-5)
     assert ex._seed_run(tmp_path / "runs" / "ft_Lr_s0", 1) == tmp_path / "runs" / "ft_Lr_s1_lr2"
     assert ex._seed_run(tmp_path / "runs" / "ft_Lr_s0", 2) == tmp_path / "runs" / "ft_Lr_s2"
+
+
+# ---------------------------------------------------------------- tokenizer file (T11)
+
+@pytest.mark.parametrize("name,argv", [
+    ("evaluate", ["--run", "{tmp}/run", "--split", "val", "--data", "{tmp}/corpus"]),
+    ("generate", ["--run", "{tmp}/run", "--prompts", "{tmp}/val_prompts.npz", "--out", "{tmp}/gen/G8"]),
+    ("make_prompts", ["--split", "val", "--data", "{tmp}/corpus", "--out", "{tmp}/prompts"]),
+    ("exit_analysis", ["--run", "{tmp}/run", "--split", "val", "--calibrate", "--data", "{tmp}/corpus"]),
+    ("music_metrics", ["--gen", "{tmp}/gen/G8", "--real", "{tmp}/val_prompts.npz", "--out", "{tmp}/metrics"]),
+    ("adaptive_decode", ["--run", "{tmp}/run", "--data", "{tmp}/corpus"]),
+])
+def test_scripts_refuse_missing_tokenizer(name, argv, tmp_path, monkeypatch):
+    """A missing --tokenizer is an error, never a silently rebuilt tokenizer; nothing is written."""
+    import jazzloop.guard as guard
+    from jazzloop.corpus import TokenStore
+
+    results = tmp_path / "results"
+    results.mkdir()
+    monkeypatch.setattr(guard, "RESULTS_DIR", results)
+    import hashlib
+    (results / "prereg.md").write_text("prereg\n")  # adaptive_decode works on test: open it
+    (results / "prereg.sha256").write_text(hashlib.sha256(b"prereg\n").hexdigest() + "  prereg.md\n")
+    (results / "tau.json").write_text(json.dumps({"tau_star": 1e-3}))
+    ids = [np.arange(1, 400, dtype=np.uint16) % 600 for _ in range(4)]
+    TokenStore.write(tmp_path / "corpus" / "pijama" / "tokens", ids,
+                     pd_frame(piece_id=[0, 1, 2, 3], split=["train", "val", "val", "test"]))
+    np.savez(tmp_path / "val_prompts.npz", prompts=np.ones((1, 8), np.int64), cont=np.ones((1, 8), np.int64),
+             piece_id=np.arange(1), offset=np.ones(1, np.int64), split=np.array("val"))
+    (tmp_path / "run").mkdir()
+    mod = _script(name)
+    argv = [x.format(tmp=tmp_path) for x in argv] + ["--tokenizer", str(tmp_path / "missing.json")]
+    before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
+    with pytest.raises(SystemExit) as e:
+        mod.main(argv)
+    assert "missing.json" in str(e.value.code) and "build_tokenizer.py" in str(e.value.code)
+    assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
+
+
+def pd_frame(**cols):
+    import pandas as pd
+    return pd.DataFrame(cols)

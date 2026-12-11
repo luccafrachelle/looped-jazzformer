@@ -43,7 +43,7 @@ from jazzloop.exit_analysis import (H5_ANALYSIS_CHOICES, HUGINN_TAUS, TYPE_NAMES
 from jazzloop.model import load_checkpoint
 from jazzloop.runs import resolve_run
 from jazzloop.stats import interpretation_flags
-from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
+from jazzloop.tokenizer import Tok, require_tok
 
 TARGET_MEAN = 4.0
 MAIN_SEED = 0  # PLAN §8.3: the H5 decision uses Lr-FT seed 0; other seeds are robustness
@@ -140,7 +140,7 @@ def main(argv=None) -> int:
     except PermissionError as e:
         print(f"exit_analysis: {e}", file=sys.stderr)
         return 1
-    tok = load_tok(a.tokenizer) if Path(a.tokenizer).exists() else Tok(build_tokenizer())
+    tok = require_tok(a.tokenizer)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     kw = dict(r_max=a.r_max, seq_len=a.seq_len, stride=a.stride, micro_bs=a.micro_bs, pad=tok.pad)
 
