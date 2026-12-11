@@ -39,6 +39,13 @@ L4_RS = (2, 3, 4, 5, 6, 8)
 SEEDS = (0, 1, 2)
 CONTRASTS = (("G20-G8", "G20", "G8", "H0"), ("L4-G8", "L4", "G8", "H1"), ("L4-G20", "L4", "G20", "H2 (Δ)"))
 CLAIMS = ("A<B", "A>B")
+MISSING_SEEDS = "no distinguible (faltan semillas)"
+# Seeds every arm must have for a claim (PLAN §8.2: the sign must agree in the 3 seeds). SCR G8/Lr have seed 0 only.
+EXPECTED_SEEDS = {"pre": {a: (0,) for a in ARMS}, "ft": {a: SEEDS for a in ARMS},
+                  "scr": {"G8": (0,), "L4": SEEDS, "G20": SEEDS, "Lr": (0,)}}
+# Title-disjoint robustness and the PRE-noise override apply to H1–H3 only (PLAN §8.2), not to H0.
+H1_H3 = ("L4-G8", "L4-G20")
+TEST_SPLITS_READ = ("test", "aria_test", "jtd_eval")
 
 
 class Missing(Exception):
@@ -193,7 +200,8 @@ class Final:
         return stats.interpretation_flags(self._json("recurrence_check.json"), pre)
 
     def rec_ok(self, arm: str) -> bool:
-        return self.flags.get(arm, {}).get("recurrence_ok", True)
+        """The arm's recurrence flag (KeyError if recurrence_pre.json has no entry for it)."""
+        return bool(self.flags[arm]["recurrence_ok"])
 
     def load(self, name: str, split: str, r=None) -> pd.DataFrame | None:
         d = resolve_run(name, self.runs)
@@ -303,6 +311,10 @@ def g8_seed_gap(F: Final) -> float:
     return _bpn(a[0]) - _bpn(b[0])
 
 
+def missing_seeds(regime: str, arm: str, fr: dict) -> list[int]:
+    return [s for s in EXPECTED_SEEDS[regime][arm] if s not in fr]
+
+
 def contrasts_table(F: Final) -> pd.DataFrame:
     rows = []
     d_g8 = g8_seed_gap(F)
@@ -319,11 +331,14 @@ def contrasts_table(F: Final) -> pd.DataFrame:
             piece = stats.paired_delta(a["bits_total"], b["bits_total"], notes, None, F.n_boot, F.seed)
             common = sorted(set(fa) & set(fb))
             per_seed = [_bpn(fa[s]) - _bpn(fb[s]) for s in common] if regime != "pre" else None
-            dec = stats.decide(boot, per_seed)
+            lacking = {arm: m_ for arm in (A, B) if (m_ := missing_seeds(regime, arm, fa if arm == A else fb))}
+            dec = MISSING_SEEDS if lacking else stats.decide(boot, per_seed)
+            # PRE: the Aria subset is part of the criterion for H0 and H1; FT/SCR: title-disjoint for H1–H3 only
+            robust_here = regime == "pre" or name in H1_H3
             m = F.mask(a, rsplit)
-            sub_est = _bpn(_sub(a, m)) - _bpn(_sub(b, m)) if m.any() else float("nan")
-            final = stats.robust(dec, stats.direction(sub_est), rlabel)
-            noise = bool(regime == "ft" and final in CLAIMS and np.isfinite(d_g8)
+            sub_est = _bpn(_sub(a, m)) - _bpn(_sub(b, m)) if robust_here and m.any() else float("nan")
+            final = stats.robust(dec, stats.direction(sub_est), rlabel) if robust_here else dec
+            noise = bool(regime == "ft" and name in H1_H3 and final in CLAIMS and np.isfinite(d_g8)
                          and stats.pre_noise_flag(d_g8, boot["est"]))
             if noise:
                 final = f"no robusta {stats.LABEL_PRE_NOISE}"
@@ -332,8 +347,9 @@ def contrasts_table(F: Final) -> pd.DataFrame:
                              lo=boot["lo"], hi=boot["hi"], se=boot["se"], lo_piece=piece["lo"], hi_piece=piece["hi"],
                              n_groups=boot["n_groups"],
                              per_seed=json.dumps(None if per_seed is None else [round(x, 4) for x in per_seed]),
-                             decision=dec,
-                             subset=rsplit, subset_est=sub_est, pre_noise=noise, final=final, caveat=caveat))
+                             decision=dec, missing_seeds=json.dumps(lacking) if lacking else "",
+                             subset=rsplit if robust_here else "", subset_est=sub_est, pre_noise=noise, final=final,
+                             descriptive=regime == "scr", caveat=caveat))
     return pd.DataFrame(rows)
 
 
@@ -347,8 +363,12 @@ def rho_table(F: Final) -> pd.DataFrame:
         l4, _ = _pair(fr["L4"], fr["G8"])
         notes, groups = g8["n_notes"].to_numpy(), g8["group"].to_numpy()
         r = stats.rho_bootstrap(g8["bits_total"], g20["bits_total"], l4["bits_total"], notes, groups, F.n_boot, F.seed)
+        lacking = {a: m_ for a, f in fr.items() if (m_ := missing_seeds(regime, a, f))}
         rows.append(dict(regime=regime, split=MAIN_SPLIT[regime], rho=r["rho"], lo=r["lo"], hi=r["hi"],
-                         gap=r["gap"], gap_over_se=r["gap_over_se"], vs_text=r["vs_text"],
+                         gap=r["gap"], gap_over_se=r["gap_over_se"],
+                         vs_text="no evaluado (faltan semillas)" if lacking else r["vs_text"],
+                         missing_seeds=json.dumps(lacking) if lacking else "",
+                         n_nonfinite=r["n_nonfinite"], n_boot=r["n_boot"],
                          descriptive=regime == "scr", caveat=stats.NO_RECUR if not F.rec_ok("L4") else ""))
     return pd.DataFrame(rows)
 
@@ -369,15 +389,19 @@ def h3(F: Final) -> dict | None:
         a, b = fr[(reg, "L4")], fr[(reg, "G20")]
         return [_bpn(a[s]) - _bpn(b[s]) for s in sorted(set(a) & set(b))]
     ds, df_ = per_seed("scr"), per_seed("ft")
-    signs = stats.did_signs(ds, df_)
-    passes = bool(d["hi"] < 0 and signs)
+    lacking = {f"{reg}_{arm}": m_ for (reg, arm), f in fr.items() if (m_ := missing_seeds(reg, arm, f))}
     m = F.mask(ls, "test_title_disjoint")
     sub = ((_bpn(_sub(ls, m)) - _bpn(_sub(gs, m))) - (_bpn(_sub(lf, m)) - _bpn(_sub(gf, m)))) if m.any() else np.nan
-    label = "cumple" if passes else "no cumple"
-    if passes:
-        label = stats.robust("A<B", stats.direction(sub), stats.LABEL_TITLE).replace("A<B", "cumple")
+    if lacking:  # the 9 (s, s′) sign combinations need the 3 seeds of each arm
+        signs, passes, label = None, None, "no evaluada (faltan semillas)"
+    else:
+        signs = stats.did_signs(ds, df_)
+        passes = bool(d["hi"] < 0 and signs)
+        label = "cumple" if passes else "no cumple"
+        if passes:
+            label = stats.robust("A<B", stats.direction(sub), stats.LABEL_TITLE).replace("A<B", "cumple")
     return dict(**d, delta_scr_by_seed=ds, delta_ft_by_seed=df_, signs_9=signs, passes=passes,
-                title_disjoint_est=sub, label=label,
+                missing_seeds=lacking, title_disjoint_est=sub, label=label,
                 caveat=stats.NO_RECUR if not F.rec_ok("L4") else None)
 
 
@@ -422,14 +446,16 @@ def memorization(F: Final) -> pd.DataFrame:
                 continue
             m = stats.memorization_gap(avg["bits_total"], avg["n_notes"], has, avg["group"].to_numpy(), F.n_boot,
                                        F.seed)
-            rows.append(dict(regime=regime, arm=arm, gap=m["est"], lo=m["lo"], hi=m["hi"], bpn_with=m["bpn_with"],
+            rows.append(dict(regime=regime, arm=arm, gap=m["est"], lo=m["lo"], hi=m["hi"],
+                             n_nonfinite=m["n_nonfinite"], bpn_with=m["bpn_with"],
                              bpn_without=m["bpn_without"], n_with=m["n_with"], n_without=m["n_without"]))
     return pd.DataFrame(rows)
 
 
 def pre_noise_table(F: Final, contrasts: pd.DataFrame) -> tuple[float, pd.DataFrame]:
     d = g8_seed_gap(F)
-    c = contrasts[contrasts["regime"] == "ft"] if len(contrasts) else contrasts
+    # the override applies to the H1–H3 claims only (PLAN §8.2), not to H0
+    c = contrasts[(contrasts["regime"] == "ft") & contrasts["contrast"].isin(H1_H3)] if len(contrasts) else contrasts
     rows = [dict(contrast=r.contrast, claimed=r.est, half=abs(r.est) / 2, delta_g8_seeds=d,
                  flag=bool(np.isfinite(d) and stats.pre_noise_flag(d, r.est))) for r in c.itertuples()]
     return d, pd.DataFrame(rows)
@@ -545,6 +571,8 @@ def _dec_text(dec: str, A: str, B: str) -> str:
 
 
 def phase_final(F: Final, do_accounting: bool) -> int:
+    for split in TEST_SPLITS_READ:  # these results exist only after the preregistration
+        guard.check_test_access(split)
     res = F.results
     (res / "tables").mkdir(parents=True, exist_ok=True)
     (res / "figures").mkdir(parents=True, exist_ok=True)
@@ -579,7 +607,8 @@ def phase_final(F: Final, do_accounting: bool) -> int:
                           "IC grupo": [f"[{_fmt(a)}; {_fmt(b)}]" for a, b in zip(c["lo"], c["hi"])],
                           "IC pieza": [f"[{_fmt(a)}; {_fmt(b)}]" for a, b in zip(c["lo_piece"], c["hi_piece"])],
                           "Por semilla": c["per_seed"], "Δ robustez": c["subset_est"],
-                          "Lectura": [_dec_text(f, *names[n]) for f, n in zip(c["final"], c["contrast"])],
+                          "Lectura": [_dec_text(f, *names[n]) + (" (descriptivo)" if d else "")
+                                      for f, n, d in zip(c["final"], c["contrast"], c["descriptive"])],
                           "Salvedad": c["caveat"]})
         return md_table(t)
 
@@ -598,7 +627,8 @@ def phase_final(F: Final, do_accounting: bool) -> int:
         r = r.iloc[0]
         return (f"ρ = {_fmt(r['rho'], 3)} [{_fmt(r['lo'], 3)}; {_fmt(r['hi'], 3)}] — {r['vs_text']} "
                 f"(banda de texto {stats.RHO_TEXT[0]}–{stats.RHO_TEXT[1]}; brecha G8 − G20 = {_fmt(r['gap'])}, "
-                f"{_fmt(r['gap_over_se'], 1)} SE){' — descriptivo' if r['descriptive'] else ''}"
+                f"{_fmt(r['gap_over_se'], 1)} SE; {r['n_nonfinite']} de {r['n_boot']} réplicas no finitas descartadas)"
+                f"{' — descriptivo' if r['descriptive'] else ''}"
                 f"{' — ' + r['caveat'] if r['caveat'] else ''}\n")
 
     md = ["# Resumen final\n",
@@ -612,9 +642,11 @@ def phase_final(F: Final, do_accounting: bool) -> int:
     if h3r is None:
         md.append("_(sin datos)_\n")
     else:
+        signs = {True: "sí", False: "no", None: "—"}[h3r["signs_9"]]
+        missing = f" Faltan semillas: {json.dumps(h3r['missing_seeds'])}." if h3r["missing_seeds"] else ""
         md.append(f"Δ_SCR − Δ_FT = {_fmt(h3r['est'])} [{_fmt(h3r['lo'])}; {_fmt(h3r['hi'])}] "
                   f"(Δ_SCR = {_fmt(h3r['delta_scr'])}, Δ_FT = {_fmt(h3r['delta_ft'])}); signo negativo en las "
-                  f"9 combinaciones: {'sí' if h3r['signs_9'] else 'no'}; título disjunto: "
+                  f"9 combinaciones: {signs};{missing} título disjunto: "
                   f"{_fmt(h3r['title_disjoint_est'])}. **H3: {h3r['label']}**"
                   f"{' — ' + h3r['caveat'] if h3r['caveat'] else ''}\n")
     md.append("## H4 (profundidad elástica, Lr-FT)\n")
@@ -672,6 +704,9 @@ def main(argv=None) -> int:
         return phase_final(Final(runs, results, data, a.n_boot, a.seed), not a.no_accounting)
     except Missing as e:
         print(f"aggregate: missing input: {e}", file=sys.stderr)
+        return 1
+    except PermissionError as e:
+        print(f"aggregate: {e}", file=sys.stderr)
         return 1
 
 

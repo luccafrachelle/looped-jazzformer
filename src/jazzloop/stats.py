@@ -46,12 +46,15 @@ def _group_codes(groups, n: int) -> tuple[np.ndarray, int]:
     return codes, int(codes.max()) + 1 if n else 0
 
 
-def _percentile_ci(reps: np.ndarray) -> tuple[float, float, float]:
-    ok = reps[np.isfinite(reps)]
+def _percentile_ci(reps: np.ndarray) -> tuple[float, float, float, int]:
+    """(lo, hi, se, n_nonfinite): 95 % percentile CI and SD over the finite replicates, and how many were dropped
+    (e.g. a ratio whose resampled denominator is 0)."""
+    finite = np.isfinite(reps)
+    ok, dropped = reps[finite], int((~finite).sum())
     if len(ok) == 0:
-        return float("nan"), float("nan"), float("nan")
+        return float("nan"), float("nan"), float("nan"), dropped
     lo, hi = np.percentile(ok, [100 * ALPHA / 2, 100 * (1 - ALPHA / 2)])
-    return float(lo), float(hi), float(ok.std(ddof=1)) if len(ok) > 1 else float("nan")
+    return float(lo), float(hi), float(ok.std(ddof=1)) if len(ok) > 1 else float("nan"), dropped
 
 
 def group_bootstrap(stat_fn: Callable[[dict], np.ndarray], frames: dict[str, pd.DataFrame], groups,
@@ -63,7 +66,8 @@ def group_bootstrap(stat_fn: Callable[[dict], np.ndarray], frames: dict[str, pd.
     ``{name: {col: sums}}`` where ``sums`` is a scalar for the point estimate and an array of shape (n_boot,)
     for the replicates, and must be vectorized over it. The same ``seed`` and groups give the same resamples,
     so separate calls on the same data are jointly consistent. Returns ``est, lo, hi, se`` (95 % percentile CI,
-    SD of the finite replicates), ``n_boot``, ``n_groups``, ``level`` ("group" | "piece")."""
+    SD of the finite replicates), ``n_boot``, ``n_nonfinite`` (replicates dropped as nan/inf), ``n_groups``,
+    ``level`` ("group" | "piece")."""
     lens = {len(df) for df in frames.values()}
     if len(lens) != 1:
         raise ValueError(f"frames are not aligned: lengths {sorted(lens)}")
@@ -95,8 +99,8 @@ def group_bootstrap(stat_fn: Callable[[dict], np.ndarray], frames: dict[str, pd.
         counts = rng.multinomial(G, np.full(G, 1.0 / G), size=k)  # G groups drawn with replacement
         with np.errstate(divide="ignore", invalid="ignore"):
             reps[s:s + k] = np.asarray(stat_fn(unpack(counts @ S)), dtype=np.float64)
-    lo, hi, se = _percentile_ci(reps)
-    return dict(est=est, lo=lo, hi=hi, se=se, n_boot=int(n_boot), n_groups=int(G),
+    lo, hi, se, dropped = _percentile_ci(reps)
+    return dict(est=est, lo=lo, hi=hi, se=se, n_boot=int(n_boot), n_nonfinite=dropped, n_groups=int(G),
                 level="piece" if groups is None else "group")
 
 
@@ -144,10 +148,10 @@ def rho_bootstrap(bits_g8, bits_g20, bits_l4, notes, groups, n_boot: int = N_BOO
                n_groups=gap["n_groups"], level=gap["level"])
     if not gap_over_se > RHO_MIN_GAP_SE:
         return {**out, "rho": float("nan"), "lo": float("nan"), "hi": float("nan"), "se": float("nan"),
-                "vs_text": "indefinido"}
+                "n_nonfinite": 0, "vs_text": "indefinido"}
     r = group_bootstrap(lambda s: (s["x"]["g8"] - s["x"]["l4"]) / (s["x"]["g8"] - s["x"]["g20"]), fr, groups,
                         n_boot, seed)
-    return {**out, "rho": r["est"], "lo": r["lo"], "hi": r["hi"], "se": r["se"],
+    return {**out, "rho": r["est"], "lo": r["lo"], "hi": r["hi"], "se": r["se"], "n_nonfinite": r["n_nonfinite"],
             "vs_text": rho_vs_text(r["lo"], r["hi"])}
 
 

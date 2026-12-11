@@ -3,7 +3,6 @@ import importlib.util
 import json
 import os
 import subprocess
-import time
 from pathlib import Path
 
 import numpy as np
@@ -281,13 +280,22 @@ def _test_run_names():
     return names
 
 
-def _make_run(runs, name, mtime):
+def _make_run(runs, name, git_sha):
+    """A finished run whose config.yaml records env.git (HEAD at run start), as train_loop writes it."""
     d = runs / name
     d.mkdir(parents=True)
-    (d / "config.yaml").write_text(f"name: {name}\n")
+    _set_env_git(d / "config.yaml", name, git_sha)
     (d / ("final.pt" if name.startswith("pre_") else "best.pt")).write_bytes(name.encode())
     (d / "DONE").write_text("")
-    os.utime(d / "config.yaml", (mtime, mtime))
+
+
+def _set_env_git(cfg, name, git_sha):
+    env = {} if git_sha is None else {"git": git_sha}
+    cfg.write_text(json.dumps({"name": name, "env": env}))  # JSON is valid YAML
+
+
+def _h5_commit(repo):
+    return _git(repo, "log", "--format=%H", "--", "results/h5_mode.json").stdout.split()[0]
 
 
 @pytest.fixture
@@ -304,15 +312,17 @@ def repo(tmp_path, monkeypatch):
     (results / "h5_mode.json").write_text(json.dumps({"mode": "confirmatory", "date": "2026-12-12",
                                                       "hcdf_validation_sha256": hashlib.sha256(hv).hexdigest()}))
     _git(root, "init", "-q")
+    _git(root, "add", "src")
+    _git(root, "commit", "-q", "-m", "init")
+    init = _git(root, "rev-parse", "HEAD").stdout.strip()
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "h5 mode")
-    later = time.time() + 86400
+    h5_commit = _git(root, "rev-parse", "HEAD").stdout.strip()
     runs = root / "runs"
     (runs / "smoke_gpt512").mkdir(parents=True)
-    (runs / "smoke_gpt512" / "config.yaml").write_text("name: smoke\n")
-    os.utime(runs / "smoke_gpt512" / "config.yaml", (1e9, 1e9))  # smoke runs may predate the H5 mode
+    _set_env_git(runs / "smoke_gpt512" / "config.yaml", "smoke", init)  # smoke runs may predate the H5 mode
     for name in _test_run_names():
-        _make_run(runs, name, later)
+        _make_run(runs, name, h5_commit)
     choice = {a: {"run": f"ft_{a}_lr0.1_do0", "lr": 1e-4, "dropout": 0.0, "branch_epoch": 2, "val_bpn": 3.0,
                   "tokens_seen": 1000} for a in ARMS}
     files = {
@@ -329,6 +339,9 @@ def repo(tmp_path, monkeypatch):
     for k, v in files.items():
         (results / k).write_text(json.dumps(v))
     (root / "configs" / "pre_G8.yaml").write_text("name: pre_G8\n")
+    for a in ARMS:
+        for run in (f"ft_{a}_lr0.1_do0", f"scr_{a}_lr1_do0.1"):
+            (root / "configs" / f"{run}.yaml").write_text(f"name: {run}\n")
     _git(root, "add", "-A")
     _git(root, "commit", "-q", "-m", "results: frozen choices before prereg")
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
@@ -361,7 +374,7 @@ def test_prereg_resolves_restarts_and_plan_b(repo):
     runs = repo / "runs"
     (runs / "ft_L4_s1" / "DONE").unlink()
     (runs / "ft_L4_s1" / "DIVERGED").write_text("nan")
-    _make_run(runs, "ft_L4_s1_lr2", time.time() + 86400)
+    _make_run(runs, "ft_L4_s1_lr2", _git(repo, "rev-parse", "HEAD").stdout.strip())
     rc = json.loads((repo / "results" / "recurrence_check.json").read_text())
     (repo / "results" / "recurrence_check.json").write_text(json.dumps({**rc, "plan": "B", "core_norm": "sandwich",
                                                                          "adapter_init": "random"}))
@@ -395,8 +408,24 @@ def test_prereg_requires_inputs(repo):
     _git(repo, "commit", "-q", "-m", "drop rstar")
     assert pr.main([]) == 1
     _git(repo, "revert", "--no-edit", "HEAD")
+    assert pr.main([]) == 0
+    for f in ("prereg.md", "prereg.sha256", "test_runs.txt"):
+        (repo / "results" / f).unlink()
     (repo / "runs" / "scr_G20_s2" / "DONE").unlink()  # a listed run that never finished
     assert pr.main([]) == 1
+    (repo / "runs" / "scr_G20_s2" / "DONE").write_text("")
+    # P25 schema: an arm missing from ft_choice, a missing key, or a missing chosen config -> refuses
+    fc_path = repo / "results" / "ft_choice.json"
+    fc = json.loads(fc_path.read_text())
+    for bad in ({a: v for a, v in fc.items() if a != "Lr"},
+                {**fc, "G8": {k: v for k, v in fc["G8"].items() if k != "tokens_seen"}}):
+        fc_path.write_text(json.dumps(bad))
+        _git(repo, "commit", "-q", "-am", "bad ft_choice")
+        assert pr.main([]) == 1
+        _git(repo, "reset", "-q", "--hard", "HEAD~1")
+    _git(repo, "rm", "-q", "configs/scr_Lr_lr1_do0.1.yaml")
+    _git(repo, "commit", "-q", "-m", "drop chosen config")
+    assert pr.main([]) == 1 and not (repo / "results" / "prereg.md").exists()
 
 
 def test_prereg_h5_mode_rules(repo, tmp_path):
@@ -409,15 +438,26 @@ def test_prereg_h5_mode_rules(repo, tmp_path):
     assert pr.main([]) == 1
     _git(repo, "revert", "--no-edit", "HEAD")  # a revert is a 3rd commit: still refused
     assert pr.main([]) == 1
-    # committed after the oldest non-smoke runs/*/config.yaml -> refuses
+    # ordering by ancestry: a non-smoke run started before the h5_mode commit -> refuses
     _git(repo, "reset", "-q", "--hard", "HEAD~2")
+    cfg = repo / "runs" / "pre_L4" / "config.yaml"
+    init = _git(repo, "rev-list", "--max-parents=0", "HEAD").stdout.strip()
+    _set_env_git(cfg, "pre_L4", init)
+    assert pr.main([]) == 1
+    _set_env_git(cfg, "pre_L4", None)  # no env.git -> refuses
+    assert pr.main([]) == 1
+    _set_env_git(cfg, "pre_L4", "0123456789abcdef0123456789abcdef01234567")  # unknown to the repo -> refuses
+    assert pr.main([]) == 1
+    os.utime(cfg, (1e9, 1e9))  # file times no longer matter
+    _set_env_git(cfg, "pre_L4", _git(repo, "rev-parse", "HEAD").stdout.strip())  # started after it -> passes
+    os.utime(cfg, (1e9, 1e9))
     assert pr.main([]) == 0
     for f in ("prereg.md", "prereg.sha256", "test_runs.txt"):
         (results / f).unlink()
-    cfg = repo / "runs" / "pre_L4" / "config.yaml"
-    os.utime(cfg, (time.time() - 86400 * 30,) * 2)
-    assert pr.main([]) == 1
-    os.utime(cfg, (time.time() + 86400,) * 2)
+    _set_env_git(cfg, "pre_L4", _h5_commit(repo))  # started at the h5_mode commit itself -> passes
+    assert pr.main([]) == 0
+    for f in ("prereg.md", "prereg.sha256", "test_runs.txt"):
+        (results / f).unlink()
     # missing -> refuses
     _git(repo, "rm", "-q", "results/h5_mode.json")
     _git(repo, "commit", "-q", "-m", "rm h5")
@@ -488,7 +528,16 @@ def _eval_frame(rng, pids, groups, notes, bpn, noise=0.05):
                          "n_tokens": (notes * 4).astype(int), "n_notes": notes.astype(int), "seconds": notes / 5})
 
 
-def test_aggregate_final(tmp_path, monkeypatch):
+REC_PRE_OK = {"L4": {"bpn_r1": 3.0, "bpn_r4": 2.9, "rel_gap": 0.03, "ignored": False},
+              "Lr": {"bpn_r1": 3.0, "bpn_r4": 2.9, "rel_gap": 0.03, "ignored": False}}
+
+
+def _final_setup(tmp_path, monkeypatch, *, g8s1_ft=3.15, rec_pre=REC_PRE_OK, scr_l4_title_shift=False, skip=(),
+                 prereg=True):
+    """Synthetic per-piece test evaluations for aggregate --phase final. ``g8s1_ft``: FT bpn of the G8-s1 lineage
+    (3.15 puts the PRE-noise gap at ~0.15, above half of every FT |Δ|); ``scr_l4_title_shift``: SCR L4 gets
+    −0.9 bpn on titles seen in train and +0.25 on the rest, so its SCR claims flip sign on the title-disjoint
+    subset; ``skip``: run names not created."""
     results = tmp_path / "results"
     results.mkdir()
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
@@ -514,14 +563,20 @@ def test_aggregate_final(tmp_path, monkeypatch):
     scr_level = {"G8": 3.5, "L4": 3.3, "G20": 3.45, "Lr": 3.32}
 
     def put(run, split, df, r=None):
+        if run in skip:
+            return
         ev = runs / run / "eval"
         ev.mkdir(parents=True, exist_ok=True)
         stem = split if r is None else f"{split}_r{r}"
         df.to_parquet(ev / f"{stem}.parquet")
         (runs / run / "DONE").write_text("")
 
+    has_test = pj["has_title_in_train"].to_numpy()[test_ids]
+
     def put_all(run, arm, b):
         looped = arm in ("L4", "Lr")
+        noise = 0.0 if run.startswith("ft_Lr") else 0.05  # flat Lr curve for r in [2, 12]: H4 passes
+        tb = b + np.where(has_test, -0.9, 0.25) if scr_l4_title_shift and run.startswith("scr_L4") else b
         rs = [4] if looped else [None]
         if run.startswith("ft_Lr"):
             rs = [1, 2, 3, 4, 5, 6, 8, 12, 16, 24]
@@ -529,7 +584,8 @@ def test_aggregate_final(tmp_path, monkeypatch):
             rs = [2, 3, 4, 5, 6, 8]
         for r in rs:
             rb = b if r in (None, 4) else b + (0.5 if r == 1 else 0.0 if r < 16 else 0.1)
-            put(run, "test", _eval_frame(rng, test_ids, test_groups, notes, rb), r)
+            trb = tb + (rb - b)
+            put(run, "test", _eval_frame(rng, test_ids, test_groups, notes, trb, noise), r)
             put(run, "jtd_eval", _eval_frame(rng, jtd_ids, (jtd_ids % 5).astype(str), jtd_notes, rb + 1), r)
 
     for arm, b in level.items():
@@ -539,14 +595,14 @@ def test_aggregate_final(tmp_path, monkeypatch):
             put_all(f"ft_{arm}_s{s}", arm, b)
         put_all(f"scr_{arm}_s0", arm, scr_level[arm])
     put("pre_G8s1", "aria_test", _eval_frame(rng, aria_ids, ar["file_id"].to_numpy(), aria_notes, 3.31))
-    put_all("ft_G8s1", "G8", 3.01)
+    put_all("ft_G8s1", "G8", g8s1_ft)
     for arm in ("G20", "L4"):
         for s in (1, 2):
             put_all(f"scr_{arm}_s{s}", arm, scr_level[arm])
     for k, v in {"rstar.json": {"rstar": 6},
                  "recurrence_check.json": {"plan": "original", "passes": True, "recurrence_ignored": False,
                                            "core_norm": "pre", "adapter_init": "identity_e", "arms": {}},
-                 "recurrence_pre.json": {"L4": {"ignored": False}, "Lr": {"ignored": False}},
+                 "recurrence_pre.json": rec_pre,
                  "h5.json": {"seed": 0, "fit": {"coef_hcdf": 0.08, "ci_lo_cr1": 0.06, "ci_hi_cr1": 0.1, "p_wcb": 0.01,
                                                 "coefs": {"g20_bits": 0.3}, "se_coefs": {"g20_bits": 0.02},
                                                 "n_clusters": 8},
@@ -558,22 +614,106 @@ def test_aggregate_final(tmp_path, monkeypatch):
     (results / "metrics").mkdir()
     pd.DataFrame({"metric": ["notes_per_s", "mean"], "oa": [0.8, 0.8], "wasserstein": [0.1, 0.1]}).to_csv(
         results / "metrics" / "G20_vs_real.csv", index=False)
-    ag = _load_script("aggregate")
+    if prereg:
+        (results / "prereg.md").write_text("# prereg\n")
+        (results / "prereg.sha256").write_text(
+            hashlib.sha256((results / "prereg.md").read_bytes()).hexdigest() + "  prereg.md\n")
+    return results, runs, data, _load_script("aggregate")
+
+
+def _run_final(results, data, ag):
     assert ag.main(["--phase", "final", "--data", str(data), "--n-boot", "200", "--no-accounting"]) == 0
-    summ = (results / "summary.md").read_text()
+    con = pd.read_csv(results / "tables" / "contrasts.csv", keep_default_na=False)
+    return (results / "summary.md").read_text(), con.set_index(["regime", "contrast"])
+
+
+def test_aggregate_final_needs_prereg(tmp_path, monkeypatch, capsys):
+    results, _, data, ag = _final_setup(tmp_path, monkeypatch, prereg=False)
+    assert ag.main(["--phase", "final", "--data", str(data), "--n-boot", "50", "--no-accounting"]) == 1
+    assert "bloqueado" in capsys.readouterr().err and not (results / "summary.md").exists()
+
+
+def test_aggregate_final(tmp_path, monkeypatch):
+    results, runs, data, ag = _final_setup(tmp_path, monkeypatch)
+    summ, con = _run_final(results, data, ag)
     for section in ("PRE", "FT", "SCR", "H3", "H4", "H5", "memorización", "ruido de PRE", "OA"):
         assert section in summ, section
-    contrasts = pd.read_csv(results / "tables" / "contrasts.csv")
-    ft_h0 = contrasts[(contrasts.regime == "ft") & (contrasts.contrast == "G20-G8")].iloc[0]
-    assert ft_h0["decision"] == "A<B" and ft_h0["lo_piece"] > ft_h0["lo"] - 1  # both CIs present
-    pre = contrasts[(contrasts.regime == "pre") & (contrasts.contrast == "G20-G8")].iloc[0]
-    assert "subset_est" in contrasts.columns and np.isfinite(pre["subset_est"])
+    ft_h0 = con.loc[("ft", "G20-G8")]
+    assert ft_h0["decision"] == "A<B" and json.loads(ft_h0["per_seed"]) and all(
+        x < 0 for x in json.loads(ft_h0["per_seed"]))
+    # both CIs present, finite, and around the estimate (true Δ = −0.2)
+    for lo, hi in (("lo", "hi"), ("lo_piece", "hi_piece")):
+        assert ft_h0[lo] < ft_h0["est"] < ft_h0[hi] < 0 and ft_h0[hi] - ft_h0[lo] < 0.2
+    # PRE-noise (|Δ_G8 seeds| ≈ 0.15): overrides the H1–H3 claims, never H0 (PLAN §8.2); no title check on H0
+    assert ft_h0["final"] == "A<B" and not ft_h0["pre_noise"] and ft_h0["subset"] == ""
+    for c in ("L4-G8", "L4-G20"):
+        row = con.loc[("ft", c)]
+        assert row["decision"] in ("A<B", "A>B") and row["pre_noise"]
+        assert row["final"] == "no robusta al ruido de PRE" and row["subset"] == "test_title_disjoint"
+    noise = pd.read_csv(results / "tables" / "pre_noise.csv")
+    assert set(noise["contrast"]) == {"L4-G8", "L4-G20"} and noise["flag"].all()
+    assert "no robusta al ruido de PRE" in summ
+    pre = con.loc[("pre", "G20-G8")]
+    assert pre["final"] == "A<B" and np.isfinite(float(pre["subset_est"])) and pre["subset"] == "aria_test_lt008"
+    # SCR rows are descriptive (seed 0 only for G8: the 3-seed rule needs only L4 and G20 there)
+    assert con.xs("scr", level="regime")["descriptive"].all()
+    assert con.loc[("scr", "L4-G8"), "final"] == "A<B" and "(descriptivo)" in summ
+    assert (con["missing_seeds"] == "").all()
     bpn = pd.read_csv(results / "tables" / "bpn.csv")
     assert {"aria_test", "aria_test_lt008", "test", "test_title_disjoint", "jtd_eval"} <= set(bpn["split"])
+    h3 = json.loads((results / "h3.json").read_text())
+    assert h3["signs_9"] is True and h3["passes"] is True and h3["label"] == "cumple" and h3["caveat"] is None
     h4 = json.loads((results / "h4.json").read_text())
-    assert h4["passes"] in (True, False) and h4["rstar"] == 6
+    assert h4["passes"] is True and h4["label"] == "cumple" and h4["rstar"] == 6 and h4["gain_4_over_1"]
+    rho = pd.read_csv(results / "tables" / "rho.csv")
+    assert (rho["n_nonfinite"] >= 0).all() and (rho["n_boot"] == 200).all() and "réplicas no finitas" in summ
+    mem = pd.read_csv(results / "tables" / "memorization.csv")
+    assert "n_nonfinite" in mem.columns and (mem["n_nonfinite"] == 0).all()
     assert (results / "figures" / "r_curves.png").exists() and (results / "figures" / "h5_forest.png").exists()
-    assert (results / "tables" / "memorization.csv").exists() and (results / "tables" / "oa.csv").exists()
+    assert (results / "tables" / "oa.csv").exists()
+
+
+def test_aggregate_final_title_robustness_and_missing_seeds(tmp_path, monkeypatch):
+    results, _, data, ag = _final_setup(tmp_path, monkeypatch, g8s1_ft=3.0, scr_l4_title_shift=True,
+                                        skip=("ft_L4_s2",))
+    summ, con = _run_final(results, data, ag)
+    # SCR: L4 wins on the full test, loses on the title-disjoint subset -> "no robusta al solapamiento ..."
+    for c in ("L4-G8", "L4-G20"):
+        row = con.loc[("scr", c)]
+        assert row["decision"] == "A<B" and float(row["subset_est"]) > 0
+        assert row["final"] == "no robusta al solapamiento de composiciones"
+    assert "no robusta al solapamiento de composiciones" in summ
+    # FT with ft_L4_s2 missing: no claim on the L4 contrasts, H0 unaffected
+    for c in ("L4-G8", "L4-G20"):
+        row = con.loc[("ft", c)]
+        assert row["decision"] == row["final"] == "no distinguible (faltan semillas)"
+        assert json.loads(row["missing_seeds"]) == {"L4": [2]}
+    assert con.loc[("ft", "G20-G8"), "final"] == "A<B"
+    h3 = json.loads((results / "h3.json").read_text())
+    assert h3["passes"] is None and h3["signs_9"] is None and h3["label"] == "no evaluada (faltan semillas)"
+    assert h3["missing_seeds"] == {"ft_L4": [2]} and "H3: no evaluada (faltan semillas)" in summ
+    rho = pd.read_csv(results / "tables" / "rho.csv").set_index("regime")
+    assert rho.loc["ft", "vs_text"] == "no evaluado (faltan semillas)"
+
+
+def test_aggregate_final_recurrence_ignored(tmp_path, monkeypatch):
+    rec = {a: {**v, "ignored": True} for a, v in REC_PRE_OK.items()}
+    results, runs, data, ag = _final_setup(tmp_path, monkeypatch, rec_pre=rec)
+    summ, con = _run_final(results, data, ag)
+    h4 = json.loads((results / "h4.json").read_text())
+    assert h4["passes"] is None and h4["label"] == "no interpretable" and "H4: no interpretable" in summ
+    for (regime, c), row in con.iterrows():
+        assert row["caveat"] == ("el looped no usó la recurrencia" if "L4" in c else ""), (regime, c)
+    assert (pd.read_csv(results / "tables" / "rho.csv")["caveat"] == "el looped no usó la recurrencia").all()
+    assert json.loads((results / "h3.json").read_text())["caveat"] == "el looped no usó la recurrencia"
+    # an arm absent from recurrence_pre.json has no flag: KeyError, not a silent "ok"
+    (results / "recurrence_pre.json").write_text(json.dumps({"L4": REC_PRE_OK["L4"]}))
+    with pytest.raises(KeyError):
+        ag.Final(runs, results, data, 10, 0).rec_ok("Lr")
+
+
+def test_aggregate_accounting(tmp_path, monkeypatch):
+    results, runs, data, ag = _final_setup(tmp_path, monkeypatch)
     # §6.4 accounting from config.yaml + log.csv (models built on the meta device)
     import yaml
     for arm, model in (("G8", {"arch": "gpt", "n_layers": 8, "init_depth": 8}), ("Lr", {"arch": "looped"})):

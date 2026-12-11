@@ -6,11 +6,13 @@ Refuses (exit 1, writes nothing) unless:
 - results/prereg.md does not exist yet (test runs once);
 - ``git status --porcelain --untracked-files=all -- results configs src scripts`` is empty (choices and code
   committed; data/, runs/ and the queues/ logs stay out);
-- results/h5_mode.json is tracked, its git history has exactly one commit, that commit is not later than the
-  oldest non-smoke run (the oldest runs/*/config.yaml outside runs/smoke_*), and its ``hcdf_validation_sha256``
-  matches results/hcdf_validation.json (PLAN §16, critique N10: the H5 label is fixed in Phase 1, without models);
-- every input exists: lr_choice, recurrence_check (plan B, if any, already passed), recurrence_pre, h5_mode,
-  ft_choice, scr_choice, tau, rstar and hcdf_validation (P25 schemas);
+- results/h5_mode.json is tracked, its git history has exactly one commit, that commit is an ancestor of (or
+  equal to) the ``env.git`` commit recorded in every non-smoke runs/*/config.yaml (runs/smoke_* excluded; a missing
+  or unknown env.git refuses), and its ``hcdf_validation_sha256`` matches results/hcdf_validation.json
+  (PLAN §16, critique N10: the H5 label is fixed in Phase 1, without models);
+- every input exists with its P25 keys: lr_choice, recurrence_check (plan B, if any, already passed),
+  recurrence_pre (L4 and Lr), h5_mode, ft_choice and scr_choice (the 4 arms each, and each chosen
+  configs/<run>.yaml exists), tau, rstar and hcdf_validation;
 - every run going to test (PRE: 5; FT: 4 arms x 3 seeds + G8-s1; SCR: the chosen ones and their seeds), resolved
   with ``jazzloop.runs.resolve_run`` (P27), has DONE, a config.yaml and a checkpoint (best.pt, else final.pt).
 
@@ -31,6 +33,8 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import yaml
 
 from jazzloop import ROOT, guard, stats
 from jazzloop.exit_analysis import H5_ANALYSIS_CHOICES
@@ -89,16 +93,26 @@ def check_clean(root: Path) -> None:
         raise Refuse("uncommitted changes in results/ configs/ src/ scripts/ (commit them first):\n" + out.rstrip())
 
 
-def oldest_real_run(runs: Path) -> tuple[float, Path] | None:
-    """(mtime, path) of the oldest runs/*/config.yaml outside runs/smoke_*."""
-    cfgs = [d / "config.yaml" for d in runs.iterdir() if d.is_dir() and not d.name.startswith("smoke_")] \
-        if runs.is_dir() else []
-    cfgs = [(c.stat().st_mtime, c) for c in cfgs if c.is_file()]
-    return min(cfgs) if cfgs else None
+def real_run_configs(runs: Path) -> list[Path]:
+    """Every runs/*/config.yaml outside runs/smoke_* (symlinked selections included)."""
+    if not runs.is_dir():
+        return []
+    return sorted(d / "config.yaml" for d in runs.iterdir()
+                  if d.is_dir() and not d.name.startswith("smoke_") and (d / "config.yaml").is_file())
+
+
+def _is_ancestor(root: Path, a: str, b: str) -> bool | None:
+    """True/False for ``a`` ancestor of (or equal to) ``b``; None if ``b`` is not a commit of this repository."""
+    if subprocess.run(["git", "cat-file", "-e", f"{b}^{{commit}}"], cwd=root, capture_output=True).returncode != 0:
+        return None
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=root, capture_output=True).returncode == 0
 
 
 def check_h5_mode(root: Path, results: Path, runs: Path) -> dict:
-    """The H5 label rules (PLAN §16, N10). Returns h5_mode.json with its commit and commit time."""
+    """The H5 label rules (PLAN §16, N10). Returns h5_mode.json with its commit and commit time.
+
+    Ordering uses commit ancestry, not file times: every non-smoke run records ``env.git`` (HEAD when it
+    started) in its config.yaml, and the h5_mode.json commit must be an ancestor of (or equal to) it."""
     f = results / "h5_mode.json"
     rel = f.relative_to(root).as_posix()
     if not f.is_file():
@@ -109,10 +123,23 @@ def check_h5_mode(root: Path, results: Path, runs: Path) -> dict:
     if len(log) != 1:
         raise Refuse(f"{rel} has {len(log)} commits in git history; the H5 label is fixed in a single commit")
     commit, ts = log[0][0], int(log[0][1])
-    old = oldest_real_run(runs)
-    if old is not None and ts > old[0]:
-        raise Refuse(f"{rel} was committed ({datetime.fromtimestamp(ts).isoformat()}) after the first non-smoke run "
-                     f"({old[1].relative_to(root)}, {datetime.fromtimestamp(old[0]).isoformat(timespec='seconds')})")
+    bad = []
+    for cfg in real_run_configs(runs):
+        try:
+            sha = (yaml.safe_load(cfg.read_text()) or {}).get("env", {}).get("git")
+        except yaml.YAMLError:
+            sha = None
+        where = cfg.relative_to(root).as_posix()
+        if not sha:
+            bad.append(f"{where}: no env.git")
+            continue
+        anc = _is_ancestor(root, commit, str(sha))
+        if anc is None:
+            bad.append(f"{where}: env.git {sha} unknown to the repository")
+        elif not anc:
+            bad.append(f"{where}: started at {sha}, which does not contain the {rel} commit {commit[:12]}")
+    if bad:
+        raise Refuse(f"{rel} must be committed before every non-smoke run:\n  " + "\n  ".join(bad))
     h5 = json.loads(f.read_text())
     val = results / "hcdf_validation.json"
     if not val.is_file() or h5.get("hcdf_validation_sha256") != _sha(val):
@@ -120,21 +147,60 @@ def check_h5_mode(root: Path, results: Path, runs: Path) -> dict:
     return {**h5, "commit": commit, "commit_time": datetime.fromtimestamp(ts).astimezone().isoformat()}
 
 
+CHOICE_KEYS = ("run", "lr", "dropout", "branch_epoch", "val_bpn", "tokens_seen")
+SCHEMA = {  # P25: top-level keys, and per-arm keys where the file is keyed by arm
+    "lr_choice": (("G8", "G20", "L4", "Lr", "plan"), None),
+    "recurrence_check": (("plan", "passes", "recurrence_ignored", "core_norm", "adapter_init", "arms"), None),
+    "recurrence_pre": (("L4", "Lr"), ("bpn_r1", "bpn_r4", "rel_gap", "ignored")),
+    "h5_mode": (("mode", "date", "hcdf_validation_sha256"), None),
+    "ft_choice": (ARMS, CHOICE_KEYS),
+    "scr_choice": (ARMS, CHOICE_KEYS),
+    "tau": (("tau_star", "target_mean", "mean_depth", "by_type", "huginn"), None),
+    "rstar": (("rstar",), None),
+    "hcdf_validation": (("passes",), None),
+}
+
+
 def load_inputs(results: Path) -> dict:
+    """The 9 input jsons, checked against the P25 keys (Refuse on a missing file or key)."""
     missing = [n for n in INPUTS if not (results / n).is_file()]
     if missing:
         raise Refuse(f"missing inputs in results/: {', '.join(missing)}")
-    return {n[:-5]: json.loads((results / n).read_text()) for n in INPUTS}
+    inp = {n[:-5]: json.loads((results / n).read_text()) for n in INPUTS}
+    errs = []
+    for name, (top, per_arm) in SCHEMA.items():
+        d = inp[name]
+        errs += [f"{name}.json: no {k!r}" for k in top if not isinstance(d, dict) or k not in d]
+        if per_arm and isinstance(d, dict):
+            errs += [f"{name}.json: {arm} has no {k!r}" for arm in top if isinstance(d.get(arm), dict)
+                     for k in per_arm if k not in d[arm]]
+    if errs:
+        raise Refuse("inputs do not follow the P25 schemas: " + "; ".join(errs))
+    return inp
+
+
+def chosen_configs(root: Path, inp: dict) -> dict[str, str]:
+    """sha256 of configs/<run>.yaml of every chosen FT/SCR grid run (Refuse if one is missing)."""
+    out, bad = {}, []
+    for reg in ("ft_choice", "scr_choice"):
+        for arm in ARMS:
+            p = root / "configs" / f"{inp[reg][arm]['run']}.yaml"
+            if p.is_file():
+                out[p.relative_to(root).as_posix()] = _sha(p)
+            else:
+                bad.append(p.relative_to(root).as_posix())
+    if bad:
+        raise Refuse("chosen configs missing: " + ", ".join(bad))
+    return out
 
 
 def runs_for_test(inp: dict) -> list[tuple[str, str, str]]:
     """(regime, base run name, splits) of every run that goes to test (PLAN §10, Phase 6)."""
     out = [("pre", f"pre_{a}", PRE_SPLITS) for a in ARMS] + [("pre", "pre_G8s1", PRE_SPLITS)]
-    out += [("ft", f"ft_{a}_s{s}", JAZZ_SPLITS) for a in ARMS if a in inp["ft_choice"] for s in (0, 1, 2)]
+    out += [("ft", f"ft_{a}_s{s}", JAZZ_SPLITS) for a in ARMS for s in (0, 1, 2)]
     out += [("ft", "ft_G8s1", JAZZ_SPLITS)]
-    scr = [a for a in ARMS if a in inp["scr_choice"]]
-    out += [("scr", f"scr_{a}_s0", JAZZ_SPLITS) for a in scr]
-    out += [("scr", f"scr_{a}_s{s}", JAZZ_SPLITS) for a in SEED_ARMS_SCR if a in scr for s in (1, 2)]
+    out += [("scr", f"scr_{a}_s0", JAZZ_SPLITS) for a in ARMS]
+    out += [("scr", f"scr_{a}_s{s}", JAZZ_SPLITS) for a in SEED_ARMS_SCR for s in (1, 2)]
     return out
 
 
@@ -196,11 +262,7 @@ def render(root: Path, inp: dict, h5: dict, run_rows: list[dict], plan_path: Pat
     flags = stats.interpretation_flags(inp["recurrence_check"], inp["recurrence_pre"])
     rc = inp["recurrence_check"]
     plan_b = rc.get("plan") == "B" and bool(rc.get("passes"))
-    cfg_hashes = {}
-    for reg in ("ft_choice", "scr_choice"):
-        for arm, v in inp[reg].items():
-            p = root / "configs" / f"{v['run']}.yaml"
-            cfg_hashes[f"configs/{v['run']}.yaml"] = _sha(p) if p.is_file() else "(no existe)"
+    cfg_hashes = chosen_configs(root, inp)
     for r in run_rows:
         p = root / "configs" / f"{Path(r['dir']).name}.yaml"
         if p.is_file():
@@ -285,6 +347,7 @@ def main(argv=None) -> int:
         plan_path = Path(a.plan)
         if not plan_path.is_file():
             raise Refuse(f"{plan_path} not found")
+        chosen_configs(root, inp)  # refuse before writing anything
         run_rows = describe_runs(root, runs, runs_for_test(inp))
         head = _git(root, "rev-parse", "HEAD").strip()
     except Refuse as e:
