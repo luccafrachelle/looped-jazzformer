@@ -37,6 +37,23 @@ def _version(pkg: str) -> str | None:
         return None
 
 
+def git_dirty(root=ROOT) -> list[str] | None:
+    """Uncommitted changes that would make a run irreproducible, as ``git status --porcelain`` lines.
+
+    Covers src/ and scripts/ (tracked and untracked files) and configs/ (tracked files only: the generated run
+    configs stay untracked until the preregistration commit). None if ``root`` is not a git checkout.
+    """
+    out = []
+    for extra, paths in (([], ["src", "scripts"]), (["--untracked-files=no"], ["configs"])):
+        try:
+            r = subprocess.run(["git", "status", "--porcelain", *extra, "--", *paths], cwd=root,
+                               capture_output=True, text=True, check=True)
+        except (subprocess.CalledProcessError, OSError):
+            return None
+        out += [ln for ln in r.stdout.splitlines() if ln.strip()]
+    return out
+
+
 def env_info() -> dict:
     """Snapshot of the environment, stored in each run's config.yaml."""
     import torch
@@ -60,6 +77,7 @@ def env_info() -> dict:
         "PYTORCH_CUDA_ALLOC_CONF": os.environ.get("PYTORCH_CUDA_ALLOC_CONF"),
         "CC": os.environ.get("CC"),
         "git": git,
+        "git_dirty": None if (dirty := git_dirty()) is None else bool(dirty),
     }
 
 

@@ -527,6 +527,86 @@ def test_train_script_exit_code(tmp_path, monkeypatch):
         got.update(cfg=cfg, run_dir=run_dir)
         return {"status": "SPIKE", "exit_code": 3}
     monkeypatch.setattr(mod, "train", fake_train)
+    monkeypatch.setattr(mod, "start_check", lambda regime: None)  # covered by test_train_start_check
     assert mod.main([str(p), "--runs", str(tmp_path / "runs")]) == 3
     assert got["run_dir"] == tmp_path / "runs" / "pre_G8" and got["cfg"].name == "pre_G8"
     assert math.isclose(got["cfg"].lr, 1e-3)
+
+
+def _git(root, *args):
+    import subprocess
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, check=True,
+                          capture_output=True, text=True).stdout
+
+
+def _train_script():
+    import importlib.util
+
+    from jazzloop import ROOT
+    spec = importlib.util.spec_from_file_location("train_script", ROOT / "scripts" / "train.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_train_start_check(tmp_path):
+    """I2: a non-smoke run needs results/h5_mode.json committed and clean src/, scripts/, configs/."""
+    from jazzloop import git_dirty
+    mod = _train_script()
+    root = tmp_path / "repo"
+    for d in ("src", "scripts", "configs", "results"):
+        (root / d).mkdir(parents=True)
+    (root / "src" / "a.py").write_text("x = 1\n")
+    (root / "configs" / "base.yaml").write_text("lr: 1\n")
+    _git(root, "init", "-q")
+    _git(root, "add", "src", "configs")
+    _git(root, "commit", "-qm", "init")
+    mod.start_check("smoke", root)  # smoke runs are exempt
+    with pytest.raises(mod.Refuse, match="h5_mode.json"):
+        mod.start_check("sweep", root)
+    (root / "results" / "h5_mode.json").write_text("{}\n")
+    with pytest.raises(mod.Refuse, match="h5_mode.json"):  # present but never committed
+        mod.start_check("pre", root)
+    _git(root, "add", "results/h5_mode.json")
+    _git(root, "commit", "-qm", "h5 mode")
+    assert git_dirty(root) == []
+    mod.start_check("pre", root)
+    # generated configs are untracked until the preregistration commit: they do not count
+    (root / "configs" / "pre_G8.yaml").write_text("lr: 2\n")
+    mod.start_check("pre", root)
+    for path, text in (("src/a.py", "x = 2\n"), ("configs/base.yaml", "lr: 3\n"), ("scripts/new.py", "y\n")):
+        f = root / path
+        old = f.read_text() if f.exists() else None
+        f.write_text(text)
+        assert git_dirty(root)
+        with pytest.raises(mod.Refuse, match=path.split("/")[0]):
+            mod.start_check("ft", root)
+        mod.start_check("smoke", root)
+        if old is None:
+            f.unlink()
+        else:
+            f.write_text(old)
+    mod.start_check("scr", root)
+    assert git_dirty(tmp_path / "not_a_repo") is None
+
+
+def test_train_script_refuses_before_training(tmp_path, monkeypatch, capsys):
+    mod = _train_script()
+    p = _write_yaml(tmp_path / "pre_G8.yaml", {"regime": "pre", "model": {"arch": "gpt"}, "lr": 1e-3,
+                                               "warmup_steps": 1, "total_tokens": 10, "final_dtype": "fp32"})
+    calls = []
+    monkeypatch.setattr(mod, "train", lambda cfg, run_dir: calls.append(cfg))
+
+    def refuse(regime):
+        raise mod.Refuse("results/h5_mode.json was never committed")
+    monkeypatch.setattr(mod, "start_check", refuse)
+    assert mod.main([str(p), "--runs", str(tmp_path / "runs")]) == 1
+    assert calls == [] and "h5_mode.json" in capsys.readouterr().err
+    assert not (tmp_path / "runs").exists()
+
+
+def test_env_info_records_git_dirty():
+    from jazzloop import env_info, git_dirty
+    info = env_info()
+    d = git_dirty()
+    assert info["git_dirty"] == (None if d is None else bool(d))
