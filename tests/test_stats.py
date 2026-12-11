@@ -418,8 +418,9 @@ def test_prereg_requires_inputs(repo):
     fc_path = repo / "results" / "ft_choice.json"
     fc = json.loads(fc_path.read_text())
     for bad in ({a: v for a, v in fc.items() if a != "Lr"},
-                {**fc, "G8": {k: v for k, v in fc["G8"].items() if k != "tokens_seen"}}):
-        fc_path.write_text(json.dumps(bad))
+                {**fc, "G8": {k: v for k, v in fc["G8"].items() if k != "tokens_seen"}},
+                {**fc, "Lr": "ft_Lr_lr0.1_do0"}, "{not json"):  # malformed: refuses, no traceback
+        fc_path.write_text(bad if isinstance(bad, str) else json.dumps(bad))
         _git(repo, "commit", "-q", "-am", "bad ft_choice")
         assert pr.main([]) == 1
         _git(repo, "reset", "-q", "--hard", "HEAD~1")
@@ -446,6 +447,10 @@ def test_prereg_h5_mode_rules(repo, tmp_path):
     assert pr.main([]) == 1
     _set_env_git(cfg, "pre_L4", None)  # no env.git -> refuses
     assert pr.main([]) == 1
+    for text in ("name: pre_L4\nenv: null\n", "- not\n- a mapping\n", "env: [1, 2]\n", "env: {git: 7}\n",
+                 "{unclosed: ["):  # malformed config.yaml -> refuses, no traceback
+        cfg.write_text(text)
+        assert pr.main([]) == 1
     _set_env_git(cfg, "pre_L4", "0123456789abcdef0123456789abcdef01234567")  # unknown to the repo -> refuses
     assert pr.main([]) == 1
     os.utime(cfg, (1e9, 1e9))  # file times no longer matter
@@ -533,11 +538,11 @@ REC_PRE_OK = {"L4": {"bpn_r1": 3.0, "bpn_r4": 2.9, "rel_gap": 0.03, "ignored": F
 
 
 def _final_setup(tmp_path, monkeypatch, *, g8s1_ft=3.15, rec_pre=REC_PRE_OK, scr_l4_title_shift=False, skip=(),
-                 prereg=True):
+                 skip_evals=(), prereg=True):
     """Synthetic per-piece test evaluations for aggregate --phase final. ``g8s1_ft``: FT bpn of the G8-s1 lineage
     (3.15 puts the PRE-noise gap at ~0.15, above half of every FT |Δ|); ``scr_l4_title_shift``: SCR L4 gets
     −0.9 bpn on titles seen in train and +0.25 on the rest, so its SCR claims flip sign on the title-disjoint
-    subset; ``skip``: run names not created."""
+    subset; ``skip``: run names not created; ``skip_evals``: (run, r) test evaluations not written."""
     results = tmp_path / "results"
     results.mkdir()
     monkeypatch.setattr(guard, "RESULTS_DIR", results)
@@ -563,7 +568,7 @@ def _final_setup(tmp_path, monkeypatch, *, g8s1_ft=3.15, rec_pre=REC_PRE_OK, scr
     scr_level = {"G8": 3.5, "L4": 3.3, "G20": 3.45, "Lr": 3.32}
 
     def put(run, split, df, r=None):
-        if run in skip:
+        if run in skip or (split == "test" and (run, r) in skip_evals):
             return
         ev = runs / run / "eval"
         ev.mkdir(parents=True, exist_ok=True)
@@ -644,14 +649,15 @@ def test_aggregate_final(tmp_path, monkeypatch):
     # both CIs present, finite, and around the estimate (true Δ = −0.2)
     for lo, hi in (("lo", "hi"), ("lo_piece", "hi_piece")):
         assert ft_h0[lo] < ft_h0["est"] < ft_h0[hi] < 0 and ft_h0[hi] - ft_h0[lo] < 0.2
-    # PRE-noise (|Δ_G8 seeds| ≈ 0.15): overrides the H1–H3 claims, never H0 (PLAN §8.2); no title check on H0
-    assert ft_h0["final"] == "A<B" and not ft_h0["pre_noise"] and ft_h0["subset"] == ""
+    # PRE-noise (|Δ_G8 seeds| ≈ 0.15 > |Δ|/2 for every FT claim): overrides any claimed Δ, H0 included
+    # (PLAN §8.2); the title-disjoint check is not applied to H0
+    assert ft_h0["final"] == "no robusta al ruido de PRE" and ft_h0["pre_noise"] and ft_h0["subset"] == ""
     for c in ("L4-G8", "L4-G20"):
         row = con.loc[("ft", c)]
         assert row["decision"] in ("A<B", "A>B") and row["pre_noise"]
         assert row["final"] == "no robusta al ruido de PRE" and row["subset"] == "test_title_disjoint"
     noise = pd.read_csv(results / "tables" / "pre_noise.csv")
-    assert set(noise["contrast"]) == {"L4-G8", "L4-G20"} and noise["flag"].all()
+    assert set(noise["contrast"]) == {"G20-G8", "L4-G8", "L4-G20"} and noise["flag"].all()
     assert "no robusta al ruido de PRE" in summ
     pre = con.loc[("pre", "G20-G8")]
     assert pre["final"] == "A<B" and np.isfinite(float(pre["subset_est"])) and pre["subset"] == "aria_test_lt008"
@@ -675,7 +681,7 @@ def test_aggregate_final(tmp_path, monkeypatch):
 
 def test_aggregate_final_title_robustness_and_missing_seeds(tmp_path, monkeypatch):
     results, _, data, ag = _final_setup(tmp_path, monkeypatch, g8s1_ft=3.0, scr_l4_title_shift=True,
-                                        skip=("ft_L4_s2",))
+                                        skip=("ft_L4_s2",), skip_evals=(("ft_Lr_s2", 8),))
     summ, con = _run_final(results, data, ag)
     # SCR: L4 wins on the full test, loses on the title-disjoint subset -> "no robusta al solapamiento ..."
     for c in ("L4-G8", "L4-G20"):
@@ -694,6 +700,10 @@ def test_aggregate_final_title_robustness_and_missing_seeds(tmp_path, monkeypatc
     assert h3["missing_seeds"] == {"ft_L4": [2]} and "H3: no evaluada (faltan semillas)" in summ
     rho = pd.read_csv(results / "tables" / "rho.csv").set_index("regime")
     assert rho.loc["ft", "vs_text"] == "no evaluado (faltan semillas)"
+    # H4: Lr seed 2 lacks r = 8 only -> not evaluated (no mixing of seed and depth effects)
+    h4 = json.loads((results / "h4.json").read_text())
+    assert h4["passes"] is None and h4["label"] == "no evaluada (faltan semillas)" and h4["missing_seeds"] == {"8": [2]}
+    assert "H4: no evaluada (faltan semillas)" in summ
 
 
 def test_aggregate_final_recurrence_ignored(tmp_path, monkeypatch):

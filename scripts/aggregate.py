@@ -43,7 +43,7 @@ MISSING_SEEDS = "no distinguible (faltan semillas)"
 # Seeds every arm must have for a claim (PLAN §8.2: the sign must agree in the 3 seeds). SCR G8/Lr have seed 0 only.
 EXPECTED_SEEDS = {"pre": {a: (0,) for a in ARMS}, "ft": {a: SEEDS for a in ARMS},
                   "scr": {"G8": (0,), "L4": SEEDS, "G20": SEEDS, "Lr": (0,)}}
-# Title-disjoint robustness and the PRE-noise override apply to H1–H3 only (PLAN §8.2), not to H0.
+# Title-disjoint robustness applies to H1–H3 only (PLAN §8.2), not to H0; the PRE-noise override to any FT claim.
 H1_H3 = ("L4-G8", "L4-G20")
 TEST_SPLITS_READ = ("test", "aria_test", "jtd_eval")
 
@@ -338,7 +338,7 @@ def contrasts_table(F: Final) -> pd.DataFrame:
             m = F.mask(a, rsplit)
             sub_est = _bpn(_sub(a, m)) - _bpn(_sub(b, m)) if robust_here and m.any() else float("nan")
             final = stats.robust(dec, stats.direction(sub_est), rlabel) if robust_here else dec
-            noise = bool(regime == "ft" and name in H1_H3 and final in CLAIMS and np.isfinite(d_g8)
+            noise = bool(regime == "ft" and final in CLAIMS and np.isfinite(d_g8)
                          and stats.pre_noise_flag(d_g8, boot["est"]))
             if noise:
                 final = f"no robusta {stats.LABEL_PRE_NOISE}"
@@ -409,9 +409,11 @@ def h4(F: Final) -> tuple[dict | None, pd.DataFrame]:
     rs_json = F._json("rstar.json")
     r_star = int(rs_json["rstar"]) if rs_json else None
     rs = sorted(set(LR_RS) | ({r_star} if r_star else set()))
-    curves, by_r = [], {}
+    curves, by_r, lacking = [], {}, {}
     for r in rs:
         fr = F.seeds("ft", "Lr", "test", r)
+        if m_ := missing_seeds("ft", "Lr", fr):
+            lacking[str(r)] = m_
         if not fr:
             continue
         for s, df in fr.items():
@@ -422,14 +424,19 @@ def h4(F: Final) -> tuple[dict | None, pd.DataFrame]:
         df = F.load("ft_L4_s0", "test", r)
         if df is not None:
             curves.append(dict(arm="L4", seed="0", r=r, bpn=_bpn(df)))
-    if r_star is None or 1 not in by_r or 4 not in by_r:
+    if r_star is None or not by_r:
         return None, pd.DataFrame(curves)
+    if not F.rec_ok("Lr"):  # "no interpretable" regardless of the seeds present
+        return stats.h4_check({}, [], [], r_star, recurrence_ok=False), pd.DataFrame(curves)
+    if lacking:  # H4 averages the 3 seeds at every r: never mix seed and depth effects
+        return dict(passes=None, label="no evaluada (faltan semillas)", reason=f"faltan semillas por r: {lacking}",
+                    missing_seeds=lacking, rstar=r_star), pd.DataFrame(curves)
     ref = by_r[4]
     for r, df in by_r.items():
         if not np.array_equal(df["piece_id"].to_numpy(), ref["piece_id"].to_numpy()):
             raise ValueError(f"Lr r={r} was evaluated on different pieces")
     out = stats.h4_check({r: df["bits_total"].to_numpy() for r, df in by_r.items()}, ref["n_notes"].to_numpy(),
-                         ref["group"].to_numpy(), r_star, recurrence_ok=F.rec_ok("Lr"), n_boot=F.n_boot, seed=F.seed)
+                         ref["group"].to_numpy(), r_star, n_boot=F.n_boot, seed=F.seed)
     return out, pd.DataFrame(curves)
 
 
@@ -454,8 +461,7 @@ def memorization(F: Final) -> pd.DataFrame:
 
 def pre_noise_table(F: Final, contrasts: pd.DataFrame) -> tuple[float, pd.DataFrame]:
     d = g8_seed_gap(F)
-    # the override applies to the H1–H3 claims only (PLAN §8.2), not to H0
-    c = contrasts[(contrasts["regime"] == "ft") & contrasts["contrast"].isin(H1_H3)] if len(contrasts) else contrasts
+    c = contrasts[contrasts["regime"] == "ft"] if len(contrasts) else contrasts  # any claimed FT Δ (PLAN §8.2)
     rows = [dict(contrast=r.contrast, claimed=r.est, half=abs(r.est) / 2, delta_g8_seeds=d,
                  flag=bool(np.isfinite(d) and stats.pre_noise_flag(d, r.est))) for r in c.itertuples()]
     return d, pd.DataFrame(rows)

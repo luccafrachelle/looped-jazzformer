@@ -126,9 +126,12 @@ def check_h5_mode(root: Path, results: Path, runs: Path) -> dict:
     bad = []
     for cfg in real_run_configs(runs):
         try:
-            sha = (yaml.safe_load(cfg.read_text()) or {}).get("env", {}).get("git")
+            doc = yaml.safe_load(cfg.read_text())
         except yaml.YAMLError:
-            sha = None
+            doc = None
+        env = doc.get("env") if isinstance(doc, dict) else None
+        sha = env.get("git") if isinstance(env, dict) else None
+        sha = sha if isinstance(sha, str) else None
         where = cfg.relative_to(root).as_posix()
         if not sha:
             bad.append(f"{where}: no env.git")
@@ -166,12 +169,19 @@ def load_inputs(results: Path) -> dict:
     missing = [n for n in INPUTS if not (results / n).is_file()]
     if missing:
         raise Refuse(f"missing inputs in results/: {', '.join(missing)}")
-    inp = {n[:-5]: json.loads((results / n).read_text()) for n in INPUTS}
-    errs = []
+    inp, errs = {}, []
+    for n in INPUTS:
+        try:
+            inp[n[:-5]] = json.loads((results / n).read_text())
+        except json.JSONDecodeError as e:
+            errs.append(f"{n}: not valid JSON ({e})")
+    if errs:
+        raise Refuse("; ".join(errs))
     for name, (top, per_arm) in SCHEMA.items():
         d = inp[name]
         errs += [f"{name}.json: no {k!r}" for k in top if not isinstance(d, dict) or k not in d]
         if per_arm and isinstance(d, dict):
+            errs += [f"{name}.json: {arm} is not an object" for arm in top if arm in d and not isinstance(d[arm], dict)]
             errs += [f"{name}.json: {arm} has no {k!r}" for arm in top if isinstance(d.get(arm), dict)
                      for k in per_arm if k not in d[arm]]
     if errs:
