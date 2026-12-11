@@ -171,6 +171,32 @@ def test_evaluate_script_guard(tok_path, tmp_path, monkeypatch, capsys):
     assert pd.read_parquet(run / "eval" / "test.parquet")["piece_id"].tolist() == [2]
 
 
+@pytest.mark.parametrize("mark", ["DIVERGED", "SPIKE"])
+def test_evaluate_script_refuses_failed_run(mark, tok_path, tmp_path, monkeypatch, capsys):
+    """M7: a run marked DIVERGED/SPIKE is never evaluated; the message names the resolve_run target."""
+    monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
+    data = tmp_path / "corpus"
+    _store(data / "pijama" / "tokens", [30, 30], splits=["train", "val"])
+    runs = tmp_path / "runs"
+    run = runs / "pre_L4"
+    run.mkdir(parents=True)
+    small = dict(d=64, n_heads=1, d_ff=128, ctx=16)
+    _save_ckpt(run / "final.pt", build_model(ModelConfig(arch="gpt", n_layers=1, **small)))
+    (run / mark).write_text("x\n")
+    ev = _load_script("evaluate")
+    argv = ["--run", str(run), "--split", "val", "--data", str(data), "--seq-len", "16", "--stride", "8",
+            "--tokenizer", str(tok_path)]
+    assert ev.main(argv) == 1
+    err = capsys.readouterr().err
+    assert mark in err and "pre_L4_lr2" in err and "not DONE" in err
+    assert not (run / "eval").exists()
+    (runs / "pre_L4_lr2").mkdir()
+    (runs / "pre_L4_lr2" / "DONE").write_text("x\n")
+    assert ev.main(argv) == 1
+    err = capsys.readouterr().err
+    assert f"--run {runs / 'pre_L4_lr2'}" in err and not (run / "eval").exists()
+
+
 def _save_ckpt(path, model):
     torch.save({"model": model.state_dict(), "model_cfg": dataclasses.asdict(model.cfg)}, path)
 

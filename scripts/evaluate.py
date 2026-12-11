@@ -14,7 +14,8 @@ model (P21), plus <...>_tokens.parquet with --per-token. --ngram also writes the
 <split>_unigram.* and <split>_kn4.*.
 
 Checkpoint (<run>/<ckpt>.pt; default best.pt, else final.pt): a dict with ``model`` (state dict) and
-``model_cfg`` (``dataclasses.asdict(ModelConfig)``).
+``model_cfg`` (``dataclasses.asdict(ModelConfig)``). A run marked DIVERGED or SPIKE exits 1 and names its
+``resolve_run`` replacement (<run>_lr2, P27).
 """
 import argparse
 import json
@@ -29,6 +30,7 @@ from jazzloop.data import fixed_subset
 from jazzloop.evaluate import aggregate, evaluate_pieces, summarize
 from jazzloop.model import load_checkpoint
 from jazzloop.ngram import KneserNey4, UnigramByType
+from jazzloop.runs import FAILED_MARKS, resolve_run
 from jazzloop.tokenizer import require_tok
 
 SPLITS = {"val": "pijama", "train_subset": "pijama", "test": "pijama", "test_title_disjoint": "pijama",
@@ -93,6 +95,13 @@ def main(argv=None) -> int:
     ap.add_argument("--stride", type=int, default=1024)
     a = ap.parse_args(argv)
     data, run = Path(a.data), Path(a.run)
+    failed = [m for m in FAILED_MARKS if (run / m).exists()]
+    if failed:  # P27: a failed run is replaced by its restart
+        target = resolve_run(run.name, run.parent)
+        hint = (f"evaluate its restart instead: --run {target}" if target != run
+                else f"its restart {run.parent / (run.name + '_lr2')} is not DONE yet")
+        print(f"evaluate: {run} is marked {', '.join(failed)}; {hint}", file=sys.stderr)
+        return 1
 
     store = TokenStore(store_dir(data, SPLITS[a.split]))
     try:
