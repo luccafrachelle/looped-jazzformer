@@ -3,7 +3,7 @@
 usage: build_aria.py [--tar data/raw/aria/aria-midi-v1-pruned-ext.tar.gz] [--workers 16] [--heldout-frac 0.005]
          [--out data/corpus/aria] [--fingerprint data/fingerprint] [--tokenizer data/tokenizer/tsd10ms.json]
          [--results results] [--val-tokens 2000000] [--min-test-tokens 5000000] [--min-free-gb 10]
-         [--timeout 300] [--skip stuck_members.txt]
+         [--timeout 300] [--startup-timeout 600] [--skip data/corpus/aria/stuck_members.txt]
 
 The tar is never extracted: the main process reads it in stream mode, keeps members with audio_score >= 0.9
 and hands their bytes to worker processes (symusic parsing, tokenizing, both fingerprint scores) through an
@@ -13,8 +13,10 @@ or empty members), build_summary.json, then runs ``finalize_heldout`` and writes
 HELDOUT_SMALL is written and the build has to be repeated with --heldout-frac 0.01.
 
 Held-out files (by hash of file_id) that match PiJAMA/JTD get split "heldout_leak": the held-out is drawn from
-P-all, so they never reach train, aria_val, aria_test or heldout_dup. If no result arrives for --timeout seconds
-(a worker died or hung), the build aborts naming the member in stuck_members.txt; rerun with --skip on that file.
+P-all, so they never reach train, aria_val, aria_test or heldout_dup. If a chunk of 64 members yields no result
+for --timeout seconds (plus --startup-timeout for the first chunk), a worker died or hung: the build aborts naming
+the member and adds it to <out>/stuck_members.txt, together with the deny-list in use; rerun with
+--skip <out>/stuck_members.txt (the list accumulates across reruns).
 Any abort (timeout, disk check, Ctrl-C) unblocks the feeder thread first so the pool shuts down.
 """
 import argparse
@@ -96,19 +98,24 @@ def _validation(rt: list, onset_err: list) -> dict:
 
 
 def _stuck(out: Path, mark_dir: Path, feeder: _Feeder, timeout: float) -> SystemExit:
-    """Name the member a dead or hung worker was processing (its marker file), else the oldest unconsumed one."""
+    """Name the stuck member and write it, plus the current deny-list, to stuck_members.txt.
+
+    Ordered imap waits on the oldest unconsumed chunk, so the stuck member is the oldest dispatched-but-unconsumed
+    member whose worker marker (``.inflight/<pid>``) still names it; a healthy worker's marker names a later one.
+    Falls back to the oldest unconsumed member if no marker matches.
+    """
     marked = set()
     for f in mark_dir.iterdir():
         try:
             marked.add(f.read_text())
         except OSError:
             pass
-    names = sorted(marked & set(feeder.inflight))
-    if not names and feeder.inflight:
-        names = [feeder.inflight[0]]
-    (out / "stuck_members.txt").write_text("".join(n + "\n" for n in names))
-    return SystemExit(f"no result for {timeout:.0f} s: a worker died or hung on {', '.join(names) or '?'} "
-                      f"(listed in {out / 'stuck_members.txt'}); rerun with --skip {out / 'stuck_members.txt'}")
+    inflight = list(feeder.inflight)
+    stuck = next((n for n in inflight if n in marked), inflight[0] if inflight else None)
+    path = out / "stuck_members.txt"
+    path.write_text("".join(n + "\n" for n in sorted(feeder.skip | ({stuck} if stuck else set()))))
+    return SystemExit(f"no result for {timeout:.0f} s: a worker died or hung on {stuck or '?'} "
+                      f"(added to {path}); rerun with --skip {path}")
 
 
 def _consume(a, out: Path, mark_dir: Path, pool, feeder: _Feeder, worker, sink) -> None:
@@ -120,12 +127,14 @@ def _consume(a, out: Path, mark_dir: Path, pool, feeder: _Feeder, worker, sink) 
     it = pool.imap(functools.partial(map_chunk, worker), itertools.batched(feeder, CHUNKSIZE), chunksize=1)
     k = 0
     while True:
+        # the first chunk also waits for worker spawn and the RefIndex loads: it gets the startup allowance
+        wait = a.timeout + (a.startup_timeout if k == 0 else 0.0)
         try:
-            chunk = it.next(timeout=a.timeout)
+            chunk = it.next(timeout=wait)
         except StopIteration:
             return
         except mp.TimeoutError:
-            raise _stuck(out, mark_dir, feeder, a.timeout) from None
+            raise _stuck(out, mark_dir, feeder, wait) from None
         for r in chunk:
             feeder.inflight.popleft()
             feeder.sem.release()
@@ -139,6 +148,8 @@ def _consume(a, out: Path, mark_dir: Path, pool, feeder: _Feeder, worker, sink) 
 def build(a, worker=process_member, initializer=init_worker) -> int:
     """``worker``/``initializer`` are injectable for tests (they must be importable by spawned workers)."""
     out = Path(a.out)
+    # read the deny-list first: it is usually <out>/stuck_members.txt, which is cleared below
+    skip = set(Path(a.skip).read_text().split()) if a.skip else set()
     out.mkdir(parents=True, exist_ok=True)
     for f in ("DONE", "HELDOUT_SMALL", "stuck_members.txt"):
         (out / f).unlink(missing_ok=True)
@@ -146,7 +157,6 @@ def build(a, worker=process_member, initializer=init_worker) -> int:
     shutil.rmtree(mark_dir, ignore_errors=True)
     mark_dir.mkdir()
     ensure_free_space(out, a.min_free_gb)
-    skip = set(Path(a.skip).read_text().split()) if a.skip else set()
     feeder = _Feeder(a.tar, max_inflight=max(1, a.workers) * CHUNKSIZE * 4, skip=skip)
     writer = TokenStore.append_writer(out)
     rows, rt, onset_err = [], [], []
@@ -217,9 +227,12 @@ def main(argv=None, **build_kw) -> int:
     ap.add_argument("--min-test-tokens", type=int, default=5_000_000)
     ap.add_argument("--min-free-gb", type=float, default=10.0)
     ap.add_argument("--timeout", type=float, default=300.0,
-                    help="abort if no result arrives for this many seconds (dead or hung worker)")
+                    help="abort if a chunk of 64 members (CHUNKSIZE) yields no result for this many seconds "
+                    "(dead or hung worker); the first chunk also gets --startup-timeout")
+    ap.add_argument("--startup-timeout", type=float, default=600.0,
+                    help="extra allowance for the first chunk: worker spawn and loading both fingerprint indexes")
     ap.add_argument("--skip", default=None, help="file with member names to bypass (one per line), e.g. "
-                    "the stuck_members.txt of an aborted run")
+                    "<out>/stuck_members.txt of an aborted run, which accumulates across reruns")
     a = ap.parse_args(argv)
     if a.workers < 1:
         ap.error("--workers must be >= 1 (MIDI parsing runs in worker processes)")

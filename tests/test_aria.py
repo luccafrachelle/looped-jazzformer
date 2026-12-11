@@ -115,16 +115,16 @@ def synth(tmp_path_factory):
         tf.addfile(di)
         for fid, seg, _, data, _ in files.values():
             _add(tf, f"data/{fid[:2]}/{fid}_{seg}.mid", data)
-    # second tar for the abort paths: 4 good members, then one that makes the patched worker crash or hang
+    # second tar for the abort paths: 5 members, #1 and #3 make the patched worker crash or hang
     tar2 = d / "aria_bad.tar.gz"
     ids2 = _find_ids(lambda f: not aria.is_heldout(f), 5, start=70000)
     meta2 = {f: {"metadata": {}, "audio_scores": {"0": 0.95}} for f in ids2}
     with tarfile.open(tar2, "w:gz") as tf:
         _add(tf, "metadata.json", json.dumps(meta2).encode())
         for i, f in enumerate(ids2):
-            _add(tf, f"data/{f[:2]}/{f}_0.mid", b"BOOM" if i == 3 else _midi(_melody(60, 300 + i)))
-    bad = f"data/{ids2[3][:2]}/{ids2[3]}_0.mid"
-    return dict(dir=d, tar=tar, files=files, tar_bad=tar2, bad_member=bad)
+            _add(tf, f"data/{f[:2]}/{f}_0.mid", b"BOOM" if i in (1, 3) else _midi(_melody(60, 300 + i)))
+    bad = [f"data/{ids2[i][:2]}/{ids2[i]}_0.mid" for i in (1, 3)]
+    return dict(dir=d, tar=tar, files=files, tar_bad=tar2, bad_members=bad)
 
 
 def _tok_json(tok, d: Path) -> Path:
@@ -362,6 +362,8 @@ def run():
         ba.ensure_free_space = efs
         return ba.main(argv)
     import crashy
+    # one member per chunk: both workers get members, so a later bad member also leaves a marker behind
+    ba.CHUNKSIZE = 1
     return ba.main(argv, initializer=crashy.init)
 
 
@@ -374,6 +376,7 @@ import os, time
 from jazzloop import aria
 
 def init(*args):
+    time.sleep(float(os.environ.get("SLOW_INIT", "0")))  # slow startup must not count against --timeout
     aria.init_worker(*args)
     real = aria.read_midi
     def read_midi(data, **kw):
@@ -413,16 +416,38 @@ def test_disk_abort_mid_stream_does_not_hang(synth, tok, tmp_path):
 @pytest.mark.parametrize("crash_mode", ["exit", "hang"])
 def test_worker_crash_or_hang_aborts_naming_member(synth, tok, tmp_path, crash_mode):
     out = tmp_path / "aria"
-    base = _argv(synth, tok, out, tmp_path / "res", synth["tar_bad"], ["--workers", "2", "--timeout", "8"])
-    r = _run_driver(tmp_path, "crash", base, {"CRASH_MODE": crash_mode})
-    bad = synth["bad_member"]
-    assert r.returncode != 0 and bad in r.stderr and "--skip" in r.stderr
-    assert (out / "stuck_members.txt").read_text().split() == [bad]
+    stuck = out / "stuck_members.txt"
+    base = _argv(synth, tok, out, tmp_path / "res", synth["tar_bad"],
+                 ["--workers", "2", "--timeout", "4", "--startup-timeout", "8"])
+    env = {"CRASH_MODE": crash_mode}
+    bad1, bad2 = synth["bad_members"]
+    r = _run_driver(tmp_path, "crash", base, env)
+    assert r.returncode != 0 and bad1 in r.stderr and bad2 not in r.stderr and "--skip" in r.stderr
+    # both bad members left a marker (one per worker); only the oldest unconsumed one is the stuck member
+    assert stuck.read_text().split() == [bad1]
     assert not (out / "DONE").exists()
-    # rerun with the deny-list: the member is bypassed and logged, the build completes
-    (tmp_path / "skip.txt").write_text(bad + "\n")
-    r = _run_driver(tmp_path, "crash", base + ["--skip", str(tmp_path / "skip.txt")], {"CRASH_MODE": crash_mode})
+    # documented recovery, verbatim: --skip <out>/stuck_members.txt; the list accumulates across reruns
+    r = _run_driver(tmp_path, "crash", base + ["--skip", str(stuck)], env)
+    assert r.returncode != 0 and bad2 in r.stderr
+    assert stuck.read_text().split() == sorted([bad1, bad2])
+    r = _run_driver(tmp_path, "crash", base + ["--skip", str(stuck)], env)
     assert r.returncode == 0, r.stderr
-    assert (out / "DONE").exists() and len(TokenStore(out).pieces) == 4
+    assert (out / "DONE").exists() and len(TokenStore(out).pieces) == 3
     sk = pd.read_csv(out / "skipped.csv")
-    assert sk["name"].tolist() == [bad] and sk["reason"].tolist() == ["deny-list (--skip)"]
+    assert sorted(sk["name"]) == sorted([bad1, bad2]) and set(sk["reason"]) == {"deny-list (--skip)"}
+
+
+def test_timeout_does_not_count_startup(synth, tok, tmp_path):
+    (tmp_path / "skip.txt").write_text("\n".join(synth["bad_members"]) + "\n")
+    env = {"CRASH_MODE": "exit", "SLOW_INIT": "5"}  # 5 s of worker startup > --timeout 2
+
+    def argv(out, startup):
+        return _argv(synth, tok, out, tmp_path / "res", synth["tar_bad"],
+                     ["--workers", "2", "--timeout", "2", "--startup-timeout", startup,
+                      "--skip", str(tmp_path / "skip.txt")])
+
+    r = _run_driver(tmp_path, "crash", argv(tmp_path / "a", "30"), env)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "a" / "DONE").exists()
+    r = _run_driver(tmp_path, "crash", argv(tmp_path / "b", "0"), env)
+    assert r.returncode != 0 and "no result for 2 s" in r.stderr  # without the allowance it aborts
