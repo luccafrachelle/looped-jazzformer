@@ -13,6 +13,6 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["gpu: requires a CUDA GPU"]
+markers = ["gpu: requires a CUDA GPU", "data: requires real downloaded data"]
 # torch.jit.script_method DeprecationWarning emitted on torch import
 filterwarnings = ["ignore::DeprecationWarning:torch.*"]
