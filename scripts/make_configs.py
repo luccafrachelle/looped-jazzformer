@@ -9,7 +9,8 @@ Arms always in the order G8, L4, G20, Lr. Run names (= config stem = runs/<name>
   sweep        sweep_<arm>_lr<lr>: the 16 grid points of PLAN §7.2, 200M tokens
   sweep_ext    the extensions select_lr asked for in results/sweep_ext.json
   sweep_planb  sweep_<arm>B_lr<lr> (P26): L4 and Lr with the Huginn core (sandwich, random adapter), PLAN §11
-  pre          pre_<arm> and pre_G8s1 (model_seed 1): D from results/phase0_bench.json, LR from lr_choice.json
+  pre          pre_<arm> and pre_G8s1 (model_seed 1): D from results/phase0_bench.json, LR from lr_choice.json;
+               refuses if P-all (in_pool n_tokens of data/corpus/aria/pieces.parquet) < 1.1 D (PLAN §10, Fase 1)
   ft           ft_<arm>_lr<f>_do<p>: f in {0.1, 0.3} x the PRE LR, dropout p in {0, 0.1}; init_from the PRE run
   ft_seeds     ft_<arm>_s1, _s2 (the config in ft_choice.json) and ft_G8s1 (G8's choice on pre_G8s1, seed 0)
   scr          scr_<arm>_lr<f>_do<p>: G20 and L4 with f in {1, 0.5}, p in {0.1, 0.3}; G8 and Lr with f 1, p 0.1
@@ -19,6 +20,8 @@ Arms always in the order G8, L4, G20, Lr. Run names (= config stem = runs/<name>
 core_norm and adapter_init from results/recurrence_check.json (P25). The PRE run of an arm is resolved with
 ``resolve_run`` (P27): FT starts from its final.pt and FT/SCR scale the LR in its config.yaml. P17: GPT arms
 get init_depth = n_layers and looped arms 20; GPT configs carry no looped-only model fields.
+If results/phase0_bench.json has ``lr_fits_micro8`` false, every Lr config (any phase) gets micro_bs 4 x accum 16
+(same 64 windows per step); the other configs keep base.yaml's 8 x 8.
 Exit 0, or 1 with a message when an input is missing or not ready.
 """
 import argparse
@@ -49,6 +52,8 @@ FT_EPOCHS, SCR_EPOCHS = [1, 2, 4], [2, 4, 8, 16]
 SCR_SUBSET_TOKENS = 2_000_000
 SEEDS = (1, 2)
 SCR_SEED_ARMS = ("L4", "G20")
+POOL_MARGIN = 1.1  # PLAN §10, Fase 1: P-all >= D + held-out + 10 %
+LR_MICRO4 = {"micro_bs": 4, "accum": 16}
 PHASES = ("smoke", "sweep", "sweep_ext", "sweep_planb", "pre", "ft", "ft_seeds", "scr", "scr_seeds")
 
 
@@ -110,6 +115,23 @@ def injection(results: Path) -> dict:
     return {"core_norm": rc["core_norm"], "adapter_init": rc["adapter_init"]}
 
 
+def pool_tokens(root: Path) -> int:
+    """P-all: tokens of the Aria pieces in the pretraining pool (in_pool) of data/corpus/aria/pieces.parquet."""
+    import pandas as pd
+
+    p = root / "data" / "corpus" / "aria" / "pieces.parquet"
+    if not p.is_file():
+        raise Refuse(f"{p} does not exist (build_aria.py)")
+    df = pd.read_parquet(p, columns=["n_tokens", "in_pool"])
+    return int(df.loc[df["in_pool"].astype(bool), "n_tokens"].sum())
+
+
+def lr_fits_micro8(results: Path) -> bool:
+    """phase0_bench.json's ``lr_fits_micro8``; True when the file or the key is absent (smoke may precede it)."""
+    p = results / "phase0_bench.json"
+    return json.loads(p.read_text()).get("lr_fits_micro8", True) is not False if p.is_file() else True
+
+
 def pre_run(root: Path, tag: str) -> tuple[str, float]:
     """(init_from relative to root, LR) of the resolved PRE run pre_<tag> (P27); it must be DONE."""
     d = resolve_run(f"pre_{tag}", root / "runs")
@@ -167,6 +189,10 @@ def phase_pre(root, results) -> list[dict]:
     D = _json(results, "phase0_bench.json").get("D")
     if D is None:
         raise Refuse("phase0_bench.json has D = null (no D fits in the budget): set D by hand")
+    pool = pool_tokens(root)
+    if D * POOL_MARGIN > pool:
+        raise Refuse(f"D = {int(D):,} needs P-all >= {POOL_MARGIN} D = {int(D * POOL_MARGIN):,} tokens, but the "
+                     f"in_pool Aria pieces have {pool:,} (PLAN §10, Fase 1): lower D in phase0_bench.json")
     lr, inj = _json(results, "lr_choice.json"), injection(results)
 
     def cfg(name, arm, model_seed):
@@ -224,9 +250,13 @@ def phase_scr_seeds(root, results) -> list[dict]:
 
 
 def build(phase: str, root: Path, results: Path, overfit_piece: int | None = None) -> list[dict]:
-    if phase == "smoke":
-        return phase_smoke(root, results, overfit_piece)
-    return globals()[f"phase_{phase}"](root, results)
+    cfgs = (phase_smoke(root, results, overfit_piece) if phase == "smoke"
+            else globals()[f"phase_{phase}"](root, results))
+    if not lr_fits_micro8(results):
+        for c in cfgs:
+            if c["model"].get("r_mode") == "pln":  # the Lr arm
+                c.update(LR_MICRO4)
+    return cfgs
 
 
 def write(cfgs: list[dict], phase: str, root: Path) -> Path:

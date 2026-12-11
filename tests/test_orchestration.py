@@ -70,6 +70,14 @@ def _fixtures(root: Path, plan="original", passes=True) -> None:
     for a in ARMS:
         _pre_run(root, f"pre_{a}", LR[a])
     _pre_run(root, "pre_G8s1", LR["G8"])
+    _aria_pieces(root, [1_500_000_000, 700_000_000, 900_000_000], [True, True, False])  # P-all 2.2e9 = 1.1 D
+
+
+def _aria_pieces(root: Path, n_tokens, in_pool) -> None:
+    import pandas as pd
+    d = root / "data" / "corpus" / "aria"
+    d.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(dict(n_tokens=n_tokens, in_pool=in_pool)).to_parquet(d / "pieces.parquet")
 
 
 def _make(mc, root: Path, phase: str, *extra) -> list[dict]:
@@ -179,6 +187,40 @@ def test_make_configs_counts(mc, tmp_path):
         if ph not in ("ft", "ft_seeds"):  # ft's init_from points into tmp_path, not the project
             for c in cfgs:
                 assert load_config(tmp_path / "configs" / f"{c['name']}.yaml").name == c["name"]
+
+
+def test_make_configs_pre_needs_pool_for_D(mc, tmp_path, capsys):
+    """M2: PLAN §10 Phase 1 exit criterion, P-all >= 1.1 D (in_pool tokens of the Aria pieces)."""
+    _fixtures(tmp_path)
+    args = ["--phase", "pre", "--root", str(tmp_path), "--results", str(tmp_path / "results")]
+    _aria_pieces(tmp_path, [1_500_000_000, 699_999_999, 900_000_000], [True, True, False])
+    assert mc.main(args) == 1
+    assert "in_pool" in capsys.readouterr().err and not (tmp_path / "queues" / "pre.txt").exists()
+    (tmp_path / "data" / "corpus" / "aria" / "pieces.parquet").unlink()
+    assert mc.main(args) == 1
+    assert "pieces.parquet" in capsys.readouterr().err
+    _aria_pieces(tmp_path, [1_500_000_000, 700_000_000], [True, True])
+    assert mc.main(args) == 0
+
+
+def test_make_configs_lr_micro4_when_bench_says_so(mc, tmp_path):
+    """M3: lr_fits_micro8 false in phase0_bench.json -> every Lr config trains with micro-batch 4 x accum 16."""
+    _fixtures(tmp_path)
+    for ph in ("sweep", "pre", "ft"):  # lr_fits_micro8 absent: the defaults (base.yaml 8 x 8) stay
+        assert not any({"micro_bs", "accum"} & set(c) for c in _make(mc, tmp_path, ph))
+    _wjson(tmp_path / "results" / "phase0_bench.json", {"D": 2_000_000_000, "lr_fits_micro8": False})
+    for ph in ("smoke", "sweep", "pre", "ft", "ft_seeds", "scr"):
+        cfgs = _make(mc, tmp_path, ph, *(("--overfit-piece", "7") if ph == "smoke" else ()))
+        for c in cfgs:
+            if "Lr" in c["name"]:
+                assert (c["micro_bs"], c["accum"]) == (4, 16), c["name"]
+                if ph not in ("ft", "ft_seeds"):  # ft's init_from points into tmp_path, not the project
+                    assert load_config(tmp_path / "configs" / f"{c['name']}.yaml").micro_bs == 4
+            else:
+                assert "micro_bs" not in c and "accum" not in c, c["name"]
+        assert any("Lr" in c["name"] for c in cfgs)
+    _wjson(tmp_path / "results" / "phase0_bench.json", {"D": 2_000_000_000, "lr_fits_micro8": True})
+    assert not any("micro_bs" in c for c in _make(mc, tmp_path, "sweep"))
 
 
 def test_make_configs_ft_uses_restarted_pre(mc, tmp_path):
