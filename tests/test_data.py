@@ -159,8 +159,8 @@ def test_jazz_piece_ids_and_split_guard(tmp_path, tok, monkeypatch):
     monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
     st = _note_store(tmp_path / "n", [900, 900, 900], ["train", "val", "train"])
     assert set(JazzWindows(st, tok).pieces.tolist()) == {0, 2}
-    assert JazzWindows(st, tok, piece_ids=[1]).pieces.tolist() == [1]
-    assert all(JazzWindows(st, tok, piece_ids=[1]).sample(j)[2]["piece"] == 1 for j in range(5))
+    assert JazzWindows(st, tok, split="val", piece_ids=[1]).pieces.tolist() == [1]
+    assert all(JazzWindows(st, tok, split="val", piece_ids=[1]).sample(j)[2]["piece"] == 1 for j in range(5))
     st2 = _note_store(tmp_path / "n2", [900], ["test"])
     with pytest.raises(PermissionError):
         JazzWindows(st2, tok, split="test")
