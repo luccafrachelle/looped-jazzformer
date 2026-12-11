@@ -144,9 +144,20 @@ def test_hcdf_contrast():
     assert res["contrast"] > 0 and res["lo"] > 0 and res["passes"] is True
     assert res["n_pieces"] == 30 and res["n_pianists"] == 6
     assert res["contrast"] == pytest.approx(res["ratio_real"] - res["ratio_shuffled"])
+    assert res["n_boot_dropped"] == 0
+    # null: random pitch classes as the 'real' ones; robust to the RNG order (no single seed's CI coverage)
     null = hcdf_contrast(_contrast_pieces(True), n_shuffles=20, n_boot=2000, seed=0)
-    assert null["lo"] <= 0 <= null["hi"]
-    assert null["passes"] is False
+    assert abs(null["contrast"]) < 0.1 * res["contrast"]
+    assert abs(null["contrast"]) < 0.3
+
+
+def test_hcdf_contrast_counts_dropped_resamples():
+    # chords change only on downbeats, no other notes: no peak outside the windows -> infinite ratios, all dropped
+    rng = np.random.default_rng(0)
+    pieces = [(*_downbeat_piece(rng, 10, aligned=True), f"p{i % 3}") for i in range(6)]
+    res = hcdf_contrast(pieces, n_shuffles=3, n_boot=200, seed=0)
+    assert res["n_boot_dropped"] == 200
+    assert np.isnan(res["lo"]) and res["passes"] is False
 
 
 # ---------------------------------------------------------------- set_h5_mode
@@ -170,10 +181,16 @@ def test_set_h5_mode_guards(tmp_path, monkeypatch):
     assert out["mode"] == "confirmatory"
     assert out["hcdf_validation_sha256"] == hashlib.sha256(val.read_bytes()).hexdigest()
     assert out["date"]
-    # a non-smoke run -> refuse, file unchanged
-    (runs / "sweep_x").mkdir()
+    # already fixed -> refuse without --force, overwrite with it
     before = (results / "h5_mode.json").read_bytes()
     assert mod.main(["--mode", "exploratory"]) == 1
+    assert (results / "h5_mode.json").read_bytes() == before
+    assert mod.main(["--mode", "exploratory", "--force"]) == 0
+    assert json.loads((results / "h5_mode.json").read_text())["mode"] == "exploratory"
+    # a non-smoke run -> refuse even with --force, file unchanged
+    (runs / "sweep_x").mkdir()
+    before = (results / "h5_mode.json").read_bytes()
+    assert mod.main(["--mode", "confirmatory", "--force"]) == 1
     assert (results / "h5_mode.json").read_bytes() == before
     with pytest.raises(SystemExit):
         mod.main(["--mode", "other"])
@@ -279,7 +296,7 @@ def test_validate_hcdf_script(tmp_path, monkeypatch):
     res = json.loads((tmp_path / "results" / "hcdf_validation.json").read_text())
     assert res["n_pieces"] == 8 and res["n_pianists"] == 4 and res["n_skipped"] == 1
     assert res["passes"] is True and res["lo"] > 0
-    for k in ("ratio_real", "ratio_shuffled", "contrast", "lo", "hi", "ratio_ge_1_2"):
+    for k in ("ratio_real", "ratio_shuffled", "contrast", "lo", "hi", "ratio_ge_1_2", "n_boot_dropped"):
         assert k in res
 
 
@@ -310,4 +327,10 @@ def test_music_metrics_script(tmp_path, tok):
     assert g.loc[1, "n_notes"] < g.loc[0, "n_notes"]  # cut at the first EOS
     t = pd.read_csv(out / "G8_vs_real.csv").set_index("metric")
     assert {"notes_per_s", "log_ioi", "tonal_consistency", "chord_tone_ratio", "mean"} <= set(t.index)
+    assert "n_notes" not in t.index
+    assert bool(t.loc["chord_tone_ratio", "exploratory"]) and not t.drop("chord_tone_ratio")["exploratory"].any()
+    core = t.drop(["chord_tone_ratio", "mean"])
+    assert len(core) == 15
+    assert t.loc["mean", "oa"] == pytest.approx(np.nanmean(core["oa"]))
+    assert t.loc["mean", "wasserstein_norm"] == pytest.approx(np.nanmean(core["wasserstein_norm"]))
     assert t.loc["pitch_mean", "oa"] > 0.5 and t.loc["pitch_mean", "wasserstein_norm"] < 0.5

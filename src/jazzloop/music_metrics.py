@@ -1,7 +1,8 @@
 """Grid-free music metrics on QNOTE arrays (10 ms ticks): HCDF and its downbeat validation, onset groups,
 template chords, per-clip metrics and distribution comparisons (PLAN §8.3, §8.4).
 
-HCDF (Harte, Sandler and Gasser 2006), ported from the critic's round-2 ``hcdf_jtd.py``: velocity-weighted chroma
+HCDF (Harte, Sandler and Gasser 2006), ported from the critic's round-2 ``notes/research/scripts_critic/hcdf_jtd.py``
+(the contrast follows ``hcdf_jtd_paired.py``, which gave +0.076): velocity-weighted chroma
 counting each note in every frame it sounds, Gaussian smoothing over time (zero padded, truncated at ±3σ), L1
 normalization, 6-D tonal centroid with radii 1, 1 and 0.5 (fifths, minor thirds, major thirds; silent frames map to
 the origin) and HCDF(n) = ‖ζ(n+1) − ζ(n−1)‖ (0 at both ends).
@@ -45,7 +46,8 @@ def chroma(q, frame_ms: int = 50) -> np.ndarray:
     if len(q) == 0:
         return np.zeros((0, 12))
     a, b = _frames(q, frame_ms)
-    T = int(b.max()) + 2
+    off_ms = (q["onset"].astype(np.int64) + q["dur"].astype(np.int64)) * TICK_MS
+    T = int(off_ms.max() // frame_ms) + 2  # as the reference: last offset frame + 2 (>= every note's end frame + 1)
     diff = np.zeros((T + 1, 12))
     pc = q["pitch"].astype(np.int64) % 12
     v = q["vel"].astype(np.float64)
@@ -147,7 +149,8 @@ def hcdf_contrast(pieces, n_shuffles: int = 20, n_boot: int = 10_000, seed: int 
     pooled downbeat ratio with the real pitches; ``ratio_shuffled`` the mean over ``n_shuffles`` realizations
     with each note's pitch class drawn uniformly at random (same onsets, durations and velocities);
     ``contrast`` their difference, with a 95 % percentile CI from ``n_boot`` bootstrap resamples of pianists
-    (the shuffles are kept fixed). ``passes`` = lo > 0.
+    (the shuffles are kept fixed; resamples with a nan/inf contrast are dropped and counted in ``n_boot_dropped``).
+    ``passes`` = lo > 0.
     """
     rng = np.random.default_rng(seed)
     real, shuf, pianist = [], [], []
@@ -184,11 +187,13 @@ def hcdf_contrast(pieces, n_shuffles: int = 20, n_boot: int = 10_000, seed: int 
         br = _pooled_ratio(w @ g_real)                                      # (n,)
         bs = _pooled_ratio(np.einsum("bg,gsk->bsk", w, g_shuf)).mean(1)     # (n,)
         diffs[s:s + n] = br - bs
-    with np.errstate(invalid="ignore"):
-        lo, hi = (float(x) for x in np.nanpercentile(diffs, [2.5, 97.5]))
+    finite = np.isfinite(diffs)
+    n_dropped = int((~finite).sum())  # resamples whose pooled ratio is nan/inf (no frames or peaks outside)
+    lo, hi = ((float(x) for x in np.percentile(diffs[finite], [2.5, 97.5])) if finite.any()
+              else (float("nan"), float("nan")))
     return dict(ratio_real=ratio_real, ratio_shuffled=ratio_shuffled, contrast=float(contrast), lo=lo, hi=hi,
                 n_pieces=int(len(real)), n_pianists=int(G), passes=bool(lo > 0), n_shuffles=int(n_shuffles),
-                n_boot=int(n_boot), seed=int(seed))
+                n_boot=int(n_boot), n_boot_dropped=n_dropped, seed=int(seed))
 
 
 # ---------------------------------------------------------------- onset groups and chords

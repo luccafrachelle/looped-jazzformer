@@ -11,7 +11,7 @@ before HCDF. Pieces with fewer than --min-notes notes, fewer than --min-downbeat
 skipped (the critic's round-2 filter).
 
 Writes results/hcdf_validation.json: ratio_real, ratio_shuffled, contrast, lo, hi, n_pieces, n_pianists, passes
-(lo > 0) and, as data only, ratio_ge_1_2 (the v2 criterion). Round-2 reference: 1.028 vs 0.952, contrast +0.076
+(lo > 0), n_boot_dropped (bootstrap resamples with a nan/inf contrast, left out of the CI) and, as data only, ratio_ge_1_2 (the v2 criterion). Round-2 reference: 1.028 vs 0.952, contrast +0.076
 [0.054; 0.100] over 29 pianists.
 """
 import argparse

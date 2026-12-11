@@ -12,7 +12,8 @@ Real clips are the prompt file's ``cont`` decoded the same way. Each clip gets `
 Writes <out>/<sys>.parquet and <out>/real.parquet (one row per clip; distributions as lists) and
 <out>/<sys>_vs_real.csv: per metric, overlap area of the KDEs and Wasserstein distance / std(real). Scalar metrics
 are compared across clips; distribution metrics (log_ioi, log_dur, top_intervals) on the values pooled over clips.
-The last row, ``mean``, averages the OA and the Wasserstein column over metrics.
+The last row, ``mean``, averages the OA and the Wasserstein column over the 15 §8.4 metrics only; chord_tone_ratio
+is reported with ``exploratory`` = True and stays out of the mean (n_notes is not compared).
 """
 import argparse
 import sys
@@ -27,6 +28,11 @@ from jazzloop.music_metrics import chord_tone_ratio, clip_metrics, estimate_chor
 from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
 
 DIST_KEYS = ("log_ioi", "log_dur", "top_intervals")
+# The PLAN §8.4 metrics (the keys of clip_metrics): only these enter the mean row.
+METRIC_KEYS = ("notes_per_s", "polyphony", "pitch_mean", "pitch_std", "pitch_range", "pc_entropy_2s", "pc_entropy_8s",
+               "log_ioi", "log_dur", "vel_mean", "vel_std", "top_intervals", "repetition_4gram", "hcdf_peaks_per_s",
+               "tonal_consistency")
+EXPLORATORY_KEYS = ("chord_tone_ratio",)  # estimated chords (§8.4, exploratory): reported, not averaged
 
 
 def _row(tok, prompt_ids, cont_ids, **meta) -> dict:
@@ -38,17 +44,20 @@ def _row(tok, prompt_ids, cont_ids, **meta) -> dict:
 
 def compare(gen: pd.DataFrame, real: pd.DataFrame) -> pd.DataFrame:
     rows = []
-    for k in [c for c in real.columns if c not in ("system", "prompt", "sample", "piece_id")]:
+    for k in METRIC_KEYS + EXPLORATORY_KEYS:
         if k in DIST_KEYS:
             x = np.concatenate([np.asarray(v, dtype=np.float64) for v in gen[k]] or [np.zeros(0)])
             y = np.concatenate([np.asarray(v, dtype=np.float64) for v in real[k]] or [np.zeros(0)])
         else:
             x, y = gen[k].to_numpy(dtype=np.float64), real[k].to_numpy(dtype=np.float64)
         rows.append(dict(metric=k, oa=overlap_area(x, y), wasserstein_norm=wasserstein_norm(x, y),
-                         n_gen=int(np.isfinite(x).sum()), n_real=int(np.isfinite(y).sum())))
+                         n_gen=int(np.isfinite(x).sum()), n_real=int(np.isfinite(y).sum()),
+                         exploratory=k in EXPLORATORY_KEYS))
     t = pd.DataFrame(rows)
-    mean = dict(metric="mean", oa=float(np.nanmean(t["oa"])), wasserstein_norm=float(np.nanmean(t["wasserstein_norm"])),
-                n_gen=int(len(gen)), n_real=int(len(real)))
+    core = t[~t["exploratory"]]
+    mean = dict(metric="mean", oa=float(np.nanmean(core["oa"])),
+                wasserstein_norm=float(np.nanmean(core["wasserstein_norm"])), n_gen=int(len(gen)), n_real=int(len(real)),
+                exploratory=False)
     return pd.concat([t, pd.DataFrame([mean])], ignore_index=True)
 
 
