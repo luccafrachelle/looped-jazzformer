@@ -409,7 +409,8 @@ def guard_violations(src: str) -> list[str]:
 
 def test_model_scripts_never_bypass_guard():
     """No model-loading script can pass ``model_free=True`` (docstrings may mention it)."""
-    for name in ("evaluate", "generate", "make_prompts", "exit_analysis", "adaptive_decode", "music_metrics"):
+    for name in ("evaluate", "generate", "make_prompts", "exit_analysis", "adaptive_decode", "music_metrics",
+                 "listening_test"):
         assert guard_violations((ROOT / "scripts" / f"{name}.py").read_text()) == [], name
     # the checker itself catches every form
     assert guard_violations("s.ids('test', model_free=True)")
