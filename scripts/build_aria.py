@@ -3,7 +3,7 @@
 usage: build_aria.py [--tar data/raw/aria/aria-midi-v1-pruned-ext.tar.gz] [--workers 16] [--heldout-frac 0.005]
          [--out data/corpus/aria] [--fingerprint data/fingerprint] [--tokenizer data/tokenizer/tsd10ms.json]
          [--results results] [--val-tokens 2000000] [--min-test-tokens 5000000] [--min-free-gb 10]
-         [--timeout 300] [--startup-timeout 600] [--skip data/corpus/aria/stuck_members.txt]
+         [--timeout 300] [--startup-timeout 600] [--skip data/corpus/aria/stuck_members.txt] [--no-jtd]
 
 The tar is never extracted: the main process reads it in stream mode, keeps members with audio_score >= 0.9
 and hands their bytes to worker processes (symusic parsing, tokenizing, both fingerprint scores) through an
@@ -18,6 +18,10 @@ for --timeout seconds (plus --startup-timeout for the first chunk), a worker die
 the member and adds it to <out>/stuck_members.txt, together with the deny-list in use; rerun with
 --skip <out>/stuck_members.txt (the list accumulates across reruns).
 Any abort (timeout, disk check, Ctrl-C) unblocks the feeder thread first so the pool shuts down.
+
+The leak scores must cover JTD too: the build refuses (exit 1, before writing anything) unless
+<fingerprint>/ref_meta.parquet has source == "JTD" rows (build_ref_index.py ... --jtd-notes
+data/corpus/jtd/notes_long.parquet); ``--no-jtd`` overrides that check explicitly.
 """
 import argparse
 import collections
@@ -145,8 +149,21 @@ def _consume(a, out: Path, mark_dir: Path, pool, feeder: _Feeder, worker, sink) 
             sink(r)
 
 
+def check_jtd_refs(fp_dir) -> None:
+    """Exit 1 unless the fingerprint references include JTD (ref_meta.parquet rows with source == "JTD")."""
+    meta = Path(fp_dir) / "ref_meta.parquet"
+    if not meta.is_file():
+        raise SystemExit(f"{meta} not found: run build_ref_index.py first (pass --no-jtd to skip this check)")
+    if not (pd.read_parquet(meta, columns=["source"])["source"] == "JTD").any():
+        raise SystemExit(f"{meta} has no JTD references: the leak scores would miss JTD. Rebuild the index with "
+                         "build_ref_index.py ... --jtd-notes data/corpus/jtd/notes_long.parquet, or pass --no-jtd "
+                         "to build against PiJAMA only")
+
+
 def build(a, worker=process_member, initializer=init_worker) -> int:
     """``worker``/``initializer`` are injectable for tests (they must be importable by spawned workers)."""
+    if not a.no_jtd:
+        check_jtd_refs(a.fingerprint)
     out = Path(a.out)
     # read the deny-list first: it is usually <out>/stuck_members.txt, which is cleared below
     skip = set(Path(a.skip).read_text().split()) if a.skip else set()
@@ -233,6 +250,8 @@ def main(argv=None, **build_kw) -> int:
                     help="extra allowance for the first chunk: worker spawn and loading both fingerprint indexes")
     ap.add_argument("--skip", default=None, help="file with member names to bypass (one per line), e.g. "
                     "<out>/stuck_members.txt of an aborted run, which accumulates across reruns")
+    ap.add_argument("--no-jtd", action="store_true",
+                    help="build even if the fingerprint references have no JTD rows (leaks to JTD go undetected)")
     a = ap.parse_args(argv)
     if a.workers < 1:
         ap.error("--workers must be >= 1 (MIDI parsing runs in worker processes)")

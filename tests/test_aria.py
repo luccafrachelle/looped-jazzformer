@@ -85,6 +85,8 @@ def synth(tmp_path_factory):
     d = tmp_path_factory.mktemp("aria")
     ref_a, ref_b = _melody(400, 11), _melody(3000, 12)
     _write_refs(d / "fp", [ref_a, ref_b, _melody(300, 13)])
+    pd.DataFrame(dict(ref_id=[0, 1, 2], source=["PiJAMA", "PiJAMA", "JTD"], piece_id=["1", "2", "j1"],
+                      transcription=["hawthorne", "kong", "jtd"])).to_parquet(d / "fp" / "ref_meta.parquet")
     held = _find_ids(lambda f: aria.is_heldout(f), 3)
     rt = _find_ids(lambda f: _h(f) % 650 == 1 and not aria.is_heldout(f), 1)
     train = _find_ids(lambda f: not aria.is_heldout(f) and _h(f) % 650 != 1, 5)
@@ -227,6 +229,34 @@ def test_stream_build(synth, tok, tmp_path, monkeypatch):
     val = json.loads((tmp_path / "results" / "tokenizer_validation_aria.json").read_text())
     assert val["n_files"] == 1 and val["n_rt_fail"] == 0 and val["ok"] is True
     assert 0 <= val["onset_err_mean_ms"] <= 5
+
+
+def test_build_refuses_without_jtd_refs(synth, tok, tmp_path, monkeypatch):
+    """I1: leak scores need the JTD references; a PiJAMA-only index needs an explicit --no-jtd."""
+    import shutil
+
+    import jazzloop.guard as guard
+    monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
+    fp = tmp_path / "fp"
+    shutil.copytree(synth["dir"] / "fp", fp)
+    ba = _load_script("build_aria")
+    out = tmp_path / "aria"
+
+    def argv(*extra):
+        return ["--tar", str(synth["tar"]), "--workers", "2", "--out", str(out), "--fingerprint", str(fp),
+                "--tokenizer", str(_tok_json(tok, synth["dir"])), "--results", str(tmp_path / "results"),
+                "--min-free-gb", "0", "--val-tokens", "1", "--min-test-tokens", "0", *extra]
+    (fp / "ref_meta.parquet").unlink()
+    with pytest.raises(SystemExit) as e:
+        ba.main(argv())
+    assert "ref_meta.parquet" in str(e.value.code) and not out.exists()
+    pd.DataFrame(dict(ref_id=[0, 1, 2], source="PiJAMA", piece_id=["1", "2", "3"],
+                      transcription="kong")).to_parquet(fp / "ref_meta.parquet")
+    with pytest.raises(SystemExit) as e:
+        ba.main(argv())
+    msg = str(e.value.code)
+    assert "JTD" in msg and "--jtd-notes" in msg and "--no-jtd" in msg and not out.exists()
+    assert ba.main(argv("--no-jtd")) == 0 and (out / "DONE").exists()
 
 
 def test_build_exits_1_on_small_heldout(synth, tok, tmp_path, monkeypatch):
