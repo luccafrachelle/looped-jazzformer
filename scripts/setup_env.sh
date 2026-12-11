@@ -11,4 +11,8 @@ echo "/home/lfrachelle/.venvs/main/lib/python3.12/site-packages" \
 # pytest is already in the main venv; force a local copy so .venv/bin/pytest exists.
 .venv/bin/pip install --ignore-installed pytest
 .venv/bin/pip install -e .
-.venv/bin/pip freeze > requirements.lock
+# Freeze only this venv's own packages; record torch/triton/CUDA resolved from the main venv.
+{
+    .venv/bin/python -c "import torch, importlib.metadata as m; print(f'# torch=={torch.__version__} (from ~/.venvs/main)'); print(f'# triton=={m.version(\"triton\")} (from ~/.venvs/main)'); print(f'# cuda=={torch.version.cuda} (from ~/.venvs/main)')"
+    .venv/bin/pip freeze --path .venv/lib/python3.12/site-packages --exclude-editable
+} > requirements.lock

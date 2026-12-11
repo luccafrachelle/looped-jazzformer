@@ -43,7 +43,7 @@ def test_check_env_fails_without_cc(tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "check_env.py")],
                        env=env, capture_output=True, text=True)
     assert r.returncode == 1
-    assert "CC" in r.stderr + r.stdout
+    assert "check_env FAILED: CC" in r.stderr
 
 
 @pytest.mark.gpu
