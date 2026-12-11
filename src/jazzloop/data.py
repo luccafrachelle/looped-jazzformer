@@ -137,9 +137,13 @@ def jazz_step_batches(ds: JazzWindows, start_step: int, micro_bs: int = 8, accum
 
     The loader iterator is built eagerly, here and not at the first ``next()``: building it draws a base seed
     from torch's CPU RNG, and the training loop restores its RNG state after calling this function.
+    Workers start with ``forkserver``, never ``fork``: the trainer is multi-threaded (GPU poller, CUDA, compile
+    workers) and a forked child can deadlock on a lock held by another thread. The dataset reaches them by pickle
+    (the NoteStore memmap is reopened by path).
     """
     dl = DataLoader(ds, batch_size=micro_bs, sampler=_FromIndex(start_step * micro_bs * accum),
-                    num_workers=workers, prefetch_factor=2 if workers else None)
+                    num_workers=workers, prefetch_factor=2 if workers else None,
+                    multiprocessing_context="forkserver" if workers else None)
     it = iter(dl)
 
     def steps():

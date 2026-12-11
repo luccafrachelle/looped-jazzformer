@@ -173,13 +173,34 @@ def test_jazz_piece_ids_and_split_guard(tmp_path, tok, monkeypatch):
         JazzWindows(st3, tok, split="train", piece_ids=[1])
 
 
-@pytest.mark.filterwarnings("ignore:This process .* is multi-threaded:DeprecationWarning")
-def test_jazz_step_batches_resume(jazz_store, tok):
+def test_jazz_windows_pickle_by_path(jazz_store, tok):
+    """M1: workers get the dataset by pickle; the note memmap is reopened from its path, not copied."""
+    import pickle
+    ds = JazzWindows(jazz_store, tok, seq_len=256, seed=5)
+    blob = pickle.dumps(ds)
+    ds2 = pickle.loads(blob)
+    assert isinstance(ds2.store.notes, np.memmap) and ds2.store.dir == jazz_store.dir
+    assert len(blob) < jazz_store.notes.nbytes
+    for j in (0, 7):
+        a, b = ds.sample(j), ds2.sample(j)
+        assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1]) and a[2] == b[2]
+
+
+def test_jazz_step_batches_resume(jazz_store, tok, monkeypatch):
+    import jazzloop.data as data
+    seen = []
+    real = data.DataLoader
+
+    def spy(*a, **kw):
+        seen.append(kw.get("multiprocessing_context"))
+        return real(*a, **kw)
+    monkeypatch.setattr(data, "DataLoader", spy)
     ds = JazzWindows(jazz_store, tok, seq_len=256, seed=5)
     ref_it = jazz_step_batches(ds, 0, micro_bs=2, accum=2, workers=0)  # 4 windows per step
     ref = [next(ref_it) for _ in range(5)]
     for workers in (0, 2):
         it = jazz_step_batches(ds, 3, micro_bs=2, accum=2, workers=workers)
+        assert seen[-1] == ("forkserver" if workers else None)  # never fork a multi-threaded trainer
         for s in (3, 4):
             got = next(it)
             assert len(got) == 2 and got[0][0].shape == (2, 257) and got[0][0].dtype == torch.int64

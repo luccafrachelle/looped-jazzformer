@@ -91,6 +91,14 @@ class NoteStore(_Store):
         self.offsets = np.load(self.dir / "note_offsets.npy")
         self.notes = np.load(self.dir / "notes.npy", mmap_mode="r")
 
+    def __getstate__(self):
+        """Pickled without the notes (DataLoader workers): the memmap is reopened from ``dir``, not copied."""
+        return {k: v for k, v in self.__dict__.items() if k != "notes"}
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self.notes = np.load(self.dir / "notes.npy", mmap_mode="r")
+
     @staticmethod
     def write(d, pieces: pd.DataFrame, notes) -> None:
         if len(pieces) != len(notes):
