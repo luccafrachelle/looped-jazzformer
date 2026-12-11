@@ -41,6 +41,7 @@ from jazzloop.exit_analysis import (H5_ANALYSIS_CHOICES, HUGINN_TAUS, TYPE_NAMES
                                     exit_depth, fit_h5, h5_decision, iterate_stats, matched_gap, placebo_h5,
                                     secondary_h5)
 from jazzloop.model import load_checkpoint
+from jazzloop.runs import resolve_run
 from jazzloop.stats import interpretation_flags
 from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
 
@@ -55,10 +56,10 @@ def _ckpt(run: Path, which: str | None) -> Path:
 
 
 def _seed_run(run: Path, seed: int) -> Path:
-    """runs/ft_Lr_s0 -> runs/ft_Lr_s<seed> (a name without a seed suffix gets one)."""
-    if re.search(r"_s\d+$", run.name):
-        return run.with_name(re.sub(r"_s\d+$", f"_s{seed}", run.name))
-    return run.with_name(f"{run.name}_s{seed}")
+    """runs/ft_Lr_s0 -> runs/ft_Lr_s<seed> (a name without a seed suffix gets one), resolved with
+    ``resolve_run`` (P27): a seed restarted after DIVERGED/SPIKE is read from its ``_lr2`` run."""
+    base = re.sub(r"_s\d+$", "", run.name)
+    return resolve_run(f"{base}_s{seed}", run.parent)
 
 
 def _depth_summary(stats: dict, tok: Tok, tau_star: float) -> dict:
