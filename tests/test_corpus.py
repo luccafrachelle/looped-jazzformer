@@ -212,6 +212,54 @@ def test_download_zenodo_offline(tmp_path, monkeypatch):
     assert not (tmp_path / "raw" / "pijama" / "midi_kong.zip").exists()
 
 
+def test_download_pijama_csv_pins_default_branch_head(tmp_path, monkeypatch):
+    """M4: the default commit is the repository's HEAD (default branch, whatever its name); --pijama-commit pins it."""
+    dl = _load_script("download")
+    urls, fetched = [], []
+    monkeypatch.setattr(dl, "get_json", lambda url: urls.append(url) or {"sha": "abc123"})
+    monkeypatch.setattr(dl, "_get_verified", lambda root, src, name, url, *a: fetched.append(url) or dict(url=url))
+    dl.download_pijama_csv(tmp_path / "raw")
+    assert urls == [f"https://api.github.com/repos/{dl.PIJAMA_REPO}/commits/HEAD"]
+    assert fetched[-1].endswith(f"/{dl.PIJAMA_REPO}/abc123/pijama.csv")
+    m = json.loads((tmp_path / "raw" / "MANIFEST.json").read_text())
+    assert m["pijama/pijama.csv"]["commit"] == "abc123"
+    dl.download_pijama_csv(tmp_path / "raw", "fff000")
+    assert len(urls) == 1 and fetched[-1].endswith("/fff000/pijama.csv")
+
+
+class _Resp(io.BytesIO):
+    def __init__(self, data, status):
+        super().__init__(data)
+        self.status = status
+
+
+@pytest.mark.parametrize("case", ["complete", "complete_unknown_size", "oversized"])
+def test_fetch_complete_part_416(tmp_path, monkeypatch, case):
+    """T6b: a complete .part makes the Range request answer 416: finalize it if its size checks, else restart."""
+    import urllib.error
+    dl = _load_script("download")
+    payload = b"0123456789" * 10
+    calls = []
+
+    def urlopen(req, timeout=None):
+        rng = req.get_header("Range")
+        calls.append(rng)
+        if rng:
+            start = int(rng.split("=")[1].rstrip("-"))
+            if start >= len(payload):
+                raise urllib.error.HTTPError(req.full_url, 416, "Range Not Satisfiable", {}, None)
+            return _Resp(payload[start:], 206)
+        return _Resp(payload, 200)
+    monkeypatch.setattr(dl.urllib.request, "urlopen", urlopen)
+    dest = tmp_path / "x.zip"
+    part = tmp_path / "x.zip.part"
+    part.write_bytes(payload + (b"junk" if case == "oversized" else b""))
+    dl.fetch("https://example.invalid/x.zip", dest, None if case == "complete_unknown_size" else len(payload))
+    assert dest.read_bytes() == payload and not part.exists()
+    assert calls[0] is not None
+    assert calls[1:] == ([] if case == "complete" else [None])  # restart: one full request, no Range
+
+
 def test_download_aria_uses_local_dir(tmp_path, monkeypatch):
     dl = _load_script("download")
     data = b"A" * 64
@@ -298,6 +346,36 @@ def test_empty_piece_excluded(tmp_path, tok):
     assert ex["piece_id"].tolist() == ["3"]
     assert "3" not in set(NoteStore(out / "notes").pieces["piece_id"])
     assert "3" not in set(TokenStore(out / "tokens").pieces["piece_id"])
+
+
+def test_build_pijama_missing_window_keeps_whole_piece(tmp_path, tok, capsys):
+    """M4: an empty or NaN performance_start/end cell means no trimming (window None), logged."""
+    bj = _load_script("build_jazz_corpus")
+    kz, csvp, splitp, spec = _pijama_fixture(tmp_path)
+    meta = pd.read_csv(csvp, dtype=str, keep_default_na=False)
+    meta.loc[0, "performance_start_sec"] = ""
+    meta.loc[1, "performance_end_sec"] = "nan"
+    meta.to_csv(csvp, index=False)
+    out = tmp_path / "pijama"
+    bj.build_pijama(kz, csvp, splitp, out, tok, workers=0)
+    p = NoteStore(out / "notes").pieces.set_index("piece_id")
+    assert p.loc["0", "n_notes"] == p.loc["1", "n_notes"] == 120  # untrimmed
+    assert p.loc["0", "t0_s"] == pytest.approx(0.0, abs=0.002) and p.loc["2", "n_notes"] == 60
+    err = capsys.readouterr().err
+    assert "piece 0" in err and "piece 1" in err and "piece 2" not in err
+
+
+def test_build_jtd_rejects_duplicate_basenames(tmp_path, tok):
+    """T6a: pieces are keyed by the JTD directory basename; two directories with the same one are an error."""
+    bj = _load_script("build_jazz_corpus")
+    zp = tmp_path / "jtd.zip"
+    with zipfile.ZipFile(zp, "w") as z:
+        for d in ("jazz-trio-database-v02/a/evansb-x", "jazz-trio-database-v02/b/evansb-x"):
+            z.writestr(f"{d}/piano_midi.mid", make_midi_bytes(_melody(5)))
+            z.writestr(f"{d}/metadata.json", "{}")
+    with pytest.raises(SystemExit, match="evansb-x"):
+        bj.build_jtd(zp, tmp_path / "fp", tmp_path / "split.csv", tmp_path / "jtd", tok, workers=0)
+    assert not (tmp_path / "jtd").exists()
 
 
 def _jtd_fixture(tmp_path, pijama_spec):

@@ -15,6 +15,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -50,16 +51,29 @@ def get_json(url):
 
 
 def fetch(url, dest: Path, expected_size=None) -> None:
-    """Stream ``url`` to ``dest`` through ``dest.part``, resuming a partial file with an HTTP Range request."""
+    """Stream ``url`` to ``dest`` through ``dest.part``, resuming a partial file with an HTTP Range request.
+
+    A .part that is already complete (or longer than the file) makes the server answer 416 to the Range request:
+    the .part is finalized if ``expected_size`` is known and matches (the caller then checks its hash), otherwise
+    it is deleted and the download restarts from scratch.
+    """
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     have = part.stat().st_size if part.exists() else 0
     headers = {"Range": f"bytes={have}-"} if have else {}
-    with urllib.request.urlopen(_request(url, headers), timeout=300) as r:
-        mode = "ab" if have and r.status == 206 else "wb"
-        with open(part, mode) as f:
-            while chunk := r.read(CHUNK):
-                f.write(chunk)
+    try:
+        with urllib.request.urlopen(_request(url, headers), timeout=300) as r:
+            mode = "ab" if have and r.status == 206 else "wb"
+            with open(part, mode) as f:
+                while chunk := r.read(CHUNK):
+                    f.write(chunk)
+    except urllib.error.HTTPError as e:
+        if e.code != 416 or not have:
+            raise
+        if expected_size is None or have != expected_size:
+            print(f"{dest.name}: {have}-byte .part not resumable (HTTP 416); restarting", flush=True)
+            part.unlink()
+            return fetch(url, dest, expected_size)
     if expected_size is not None and part.stat().st_size != expected_size:
         raise SystemExit(f"{dest.name}: got {part.stat().st_size} bytes, expected {expected_size}")
     part.replace(dest)
@@ -116,7 +130,8 @@ def download_zenodo(root, source: str, record_id: str, names) -> None:
 
 def download_pijama_csv(root, commit=None) -> None:
     root = Path(root)
-    commit = commit or get_json(f"https://api.github.com/repos/{PIJAMA_REPO}/commits/main")["sha"]
+    # HEAD = the tip of the default branch, whatever it is called
+    commit = commit or get_json(f"https://api.github.com/repos/{PIJAMA_REPO}/commits/HEAD")["sha"]
     url = f"https://raw.githubusercontent.com/{PIJAMA_REPO}/{commit}/{PIJAMA_CSV}"
     entry = _get_verified(root, "pijama", PIJAMA_CSV, url, None, None, None)
     record(root / "MANIFEST.json", f"pijama/{PIJAMA_CSV}", {**entry, "commit": commit})
@@ -158,7 +173,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", required=True, choices=["pijama", "jtd", "aria"])
     ap.add_argument("--root", default="data/raw")
-    ap.add_argument("--pijama-commit", help="PiJAMA repo commit for pijama.csv (default: current main, recorded)")
+    ap.add_argument("--pijama-commit", help="PiJAMA repo commit for pijama.csv (default: the default branch's HEAD; recorded in MANIFEST.json)")
     a = ap.parse_args(argv)
     if a.source == "pijama":
         download_zenodo(a.root, "pijama", ZENODO_RECORD, PIJAMA_FILES)

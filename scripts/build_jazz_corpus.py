@@ -8,7 +8,8 @@ usage: build_jazz_corpus.py [--source pijama|jtd|both]
 
 Writes data/corpus/<source>/notes/ (NoteStore, clean notes in ms) and tokens/ (TokenStore,
 BOS + encode(snap(quantize(notes))) + EOS), sharing row order, plus excluded.csv (pieces with < 2 notes or
-unreadable). PiJAMA is trimmed to [performance_start_sec, performance_end_sec]; group = album_key.
+unreadable). PiJAMA is trimmed to [performance_start_sec, performance_end_sec] (untrimmed, with a
+message, where a cell is empty or not a number); group = album_key. JTD directory names must be unique.
 JTD adds jtd_eval (no fingerprint match >= 0.08 with a PiJAMA-train Hawthorne/Kong reference), group =
 pianist, beat_start_s/beat_end_s, downbeats.parquet (metre_auto == 1 rows of beats.csv, estimated, not
 hand-annotated) and notes_long.parquet (input for build_ref_index.py --jtd-notes). Every time column is
@@ -19,6 +20,8 @@ import argparse
 import csv
 import io
 import json
+import math
+import sys
 import zipfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path, PurePosixPath
@@ -69,6 +72,19 @@ def _save(out: Path, pieces, notes, ids):
     TokenStore.write(out / "tokens", ids, pieces)
 
 
+def _window(r):
+    """(start, end) seconds of the performance, or None (no trimming) if either cell is empty or not a number."""
+    try:
+        w = (float(r.performance_start_sec), float(r.performance_end_sec))
+    except (TypeError, ValueError):
+        w = None
+    if w is None or not all(math.isfinite(x) for x in w):
+        print(f"pijama: piece {r.id}: performance_start/end_sec {r.performance_start_sec!r}, "
+              f"{r.performance_end_sec!r} not usable; kept untrimmed", file=sys.stderr)
+        return None
+    return w
+
+
 def build_pijama(kong_zip, pijama_csv, split_csv, out, tok, workers: int = 8):
     out = Path(out)
     with open(pijama_csv, newline="", encoding="utf-8") as f:
@@ -85,8 +101,7 @@ def build_pijama(kong_zip, pijama_csv, split_csv, out, tok, workers: int = 8):
         rows.append(dict(piece_id=r.id, artist=r.artist, album_key=s["album_key"], title_norm=s["title_norm"],
                          split=s["split"], has_title_in_train=s["has_title_in_train"] == "True",
                          group=s["album_key"]))
-        jobs.append((K.read("midi_kong/" + rel[len("midi/"):]),
-                     (float(r.performance_start_sec), float(r.performance_end_sec))))
+        jobs.append((K.read("midi_kong/" + rel[len("midi/"):]), _window(r)))
     pieces, notes, ids = _write_stores(out, rows, _parse_all(jobs, workers), tok, "pijama")
     _save(out, pieces, notes, ids)
     return pieces
@@ -135,6 +150,10 @@ def build_jtd(jtd_zip, fp_dir, split_csv, out, tok, workers: int = 8):
     Z = zipfile.ZipFile(jtd_zip)
     names = set(Z.namelist())
     dirs = sorted(str(PurePosixPath(n).parent) for n in names if PurePosixPath(n).name == "metadata.json")
+    base = pd.Series([PurePosixPath(d).name for d in dirs], dtype=str)
+    dup = sorted(set(base[base.duplicated()]))
+    if dup:  # piece_id = basename keys by_id, the stores and notes_long.parquet
+        raise SystemExit(f"{jtd_zip}: JTD directory names are not unique: {dup}")
     rows, jobs, beats = [], [], []
     for d in dirs:
         midi = f"{d}/piano_midi.mid"
