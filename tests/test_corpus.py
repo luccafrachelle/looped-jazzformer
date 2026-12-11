@@ -88,7 +88,8 @@ def _write_prereg(results, text=b"# prereg\ncommit abc\n"):
 
 
 def test_store_ids_guard(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+    import jazzloop.guard as guard
+    monkeypatch.setattr(guard, "RESULTS_DIR", tmp_path / "results")
     p = _pieces(5).assign(jtd_eval=[True, False, True, False, True])
     NoteStore.write(tmp_path / "ns", p, [_notes(3, i) for i in range(5)])
     TokenStore.write(tmp_path / "ts", [np.arange(3, dtype=np.uint16)] * 5, p)
@@ -117,6 +118,47 @@ def test_store_ids_guard(tmp_path, monkeypatch):
     (tmp_path / "results" / "prereg.md").unlink()
     with pytest.raises(PermissionError):
         st.ids("test")
+
+
+def test_stray_prereg_in_cwd_does_not_unlock(tmp_path, monkeypatch):
+    import jazzloop.guard as guard
+    root_results = tmp_path / "root" / "results"
+    root_results.mkdir(parents=True)  # the project root has no prereg
+    monkeypatch.setattr(guard, "RESULTS_DIR", root_results)
+    cwd = tmp_path / "elsewhere"
+    cwd.mkdir()
+    _write_prereg(cwd / "results")  # self-consistent pair in the cwd
+    monkeypatch.chdir(cwd)
+    NoteStore.write(tmp_path / "ns", _pieces(5), [_notes(3, i) for i in range(5)])
+    with pytest.raises(PermissionError):
+        NoteStore(tmp_path / "ns").ids("test")
+    with pytest.raises(PermissionError):
+        check_test_access("test")
+
+
+def test_default_results_dir_is_project_root():
+    import jazzloop.guard as guard
+    assert guard.RESULTS_DIR == ROOT / "results"
+
+
+def test_unknown_split_raises(tmp_path):
+    NoteStore.write(tmp_path / "ns", _pieces(3), [_notes(3, i) for i in range(3)])
+    TokenStore.write(tmp_path / "ts", [np.arange(3, dtype=np.uint16)] * 3, _pieces(3))
+    for st in (NoteStore(tmp_path / "ns"), TokenStore(tmp_path / "ts")):
+        for bad in ("Train", "tset", "validation", ""):
+            with pytest.raises(ValueError, match="unknown split"):
+                st.ids(bad)
+
+
+def test_writer_close_checks_row_count(tmp_path):
+    w = TokenStore.append_writer(tmp_path / "tw")
+    for k in (3, 4):
+        w.add(np.arange(k, dtype=np.uint16), None)
+    with pytest.raises(ValueError):
+        w.close(_pieces(3))
+    assert not (tmp_path / "tw" / "offsets.npy").exists()  # store stays unopenable
+    with pytest.raises(ValueError):
+        TokenStore.write(tmp_path / "ts", [np.arange(3, dtype=np.uint16)], _pieces(2))
 
 
 def test_check_test_access_results_dir(tmp_path):

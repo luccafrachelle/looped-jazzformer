@@ -14,6 +14,8 @@ from .midi_io import read_midi
 from .notes import NOTE_DTYPE, PITCH_MAX, PITCH_MIN, clean
 
 MIN_FREE_GB = 10.0
+KNOWN_SPLITS = frozenset({"all", "train", "val", "test", "test_title_disjoint", "jtd_eval",
+                          "heldout", "heldout_dup", "aria_val", "aria_test"})
 
 
 def ensure_free_space(path, min_free_gb: float = MIN_FREE_GB, need_bytes: int = 0) -> None:
@@ -64,6 +66,8 @@ class _Store:
 
     def ids(self, split: str, model_free: bool = False) -> np.ndarray:
         """Row positions of ``split``. Test splits need the preregistration; "all" needs ``model_free=True``."""
+        if split not in KNOWN_SPLITS:
+            raise ValueError(f"unknown split {split!r}; expected one of {sorted(KNOWN_SPLITS)}")
         check_test_access(split)
         p = self.pieces
         if split == "all":
@@ -156,8 +160,11 @@ class Writer:
 
     def close(self, pieces: pd.DataFrame | None = None) -> None:
         self._f.close()
+        n = len(self._off) - 1
         if pieces is None:
             pieces = pd.DataFrame(self._rows)
+        elif len(pieces) != n:
+            raise ValueError(f"{len(pieces)} pieces rows but {n} token arrays were added")
         pieces.reset_index(drop=True).to_parquet(self.dir / "pieces.parquet", index=False)
         np.save(self.dir / "offsets.npy", np.asarray(self._off, dtype=np.int64))
 
