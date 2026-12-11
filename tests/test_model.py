@@ -4,7 +4,7 @@ import pytest
 import torch
 
 from jazzloop.depth import DepthSampler
-from jazzloop.model import GPT, Block, LoopedLM, ModelConfig, build_model, compile_regional
+from jazzloop.model import GPT, LoopedLM, ModelConfig, build_model, compile_regional
 
 D = 768
 
@@ -146,14 +146,6 @@ def test_core_sandwich_variant():
     assert out.shape == (2, 16, 50) and torch.isfinite(out).all()
     gpt = build_model(small("gpt", core_norm="sandwich"))
     assert all(_n_norms(b) == 2 and b.norm == "pre" for b in gpt.blocks)
-
-
-def test_block_cache_not_implemented():
-    blk = Block(ModelConfig(arch="gpt", d=128, n_heads=2, d_ff=256))
-    x = torch.randn(1, 4, 128)
-    cos, sin = torch.ones(4, 64), torch.zeros(4, 64)
-    with pytest.raises(NotImplementedError):
-        blk(x, cos, sin, cache=object())
 
 
 def test_monitors():

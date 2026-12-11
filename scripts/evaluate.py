@@ -27,7 +27,7 @@ import torch
 from jazzloop.corpus import TokenStore
 from jazzloop.data import fixed_subset
 from jazzloop.evaluate import aggregate, evaluate_pieces, summarize
-from jazzloop.model import ModelConfig, build_model
+from jazzloop.model import load_checkpoint
 from jazzloop.ngram import KneserNey4, UnigramByType
 from jazzloop.tokenizer import Tok, build_tokenizer, load_tok
 
@@ -48,10 +48,7 @@ def split_ids(store: TokenStore, split: str) -> np.ndarray:
 
 
 def load_model(path: Path, device) -> torch.nn.Module:
-    ck = torch.load(path, map_location="cpu", weights_only=True)
-    model = build_model(ModelConfig(**ck["model_cfg"]))
-    model.load_state_dict(ck["model"])
-    return model.to(device).eval()
+    return load_checkpoint(path, device)
 
 
 def _write(out: Path, stem: str, res, meta: dict) -> None:
