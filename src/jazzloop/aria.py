@@ -6,6 +6,7 @@ it into aria_val / aria_test (PLAN §4.6).
 """
 import hashlib
 import json
+import os
 import re
 import tarfile
 import multiprocessing as mp
@@ -21,6 +22,8 @@ from .midi_io import read_midi
 from .notes import NOTE_DTYPE, clean, quantize
 from .tokenizer import Tok, build_tokenizer, load_tok
 
+# Reset and re-split by finalize_heldout. "heldout_leak" (held-out file matching PiJAMA/JTD) is not among them:
+# it never goes to train, aria_val, aria_test or heldout_dup.
 HELDOUT_SPLITS = ("heldout", "heldout_dup", "aria_val", "aria_test")
 RT_SAMPLE_MOD = 650  # ~1,000 of ~650k files: sha1(file_id) % 650 == 1
 MIN_NOTES = 2
@@ -99,8 +102,13 @@ def _best(idx: RefIndex, cfg: dict, n) -> tuple[float, int]:
 _W: dict = {}
 
 
-def init_worker(fp_dir, tokenizer=None) -> None:
-    """Load both reference indexes and the tokenizer once per worker process."""
+def init_worker(fp_dir, tokenizer=None, mark_dir=None) -> None:
+    """Load both reference indexes and the tokenizer once per worker process.
+
+    With ``mark_dir``, the worker keeps ``mark_dir/<pid>`` holding the member it is processing, so the parent
+    can name the member a dead or hung worker was on.
+    """
+    _W["mark"] = None if mark_dir is None else Path(mark_dir) / str(os.getpid())
     fp_dir = Path(fp_dir)
     _W["main"] = RefIndex.load(fp_dir / "ref_main.npz")
     _W["novote"] = RefIndex.load(fp_dir / "ref_novote.npz")
@@ -119,6 +127,17 @@ def process_member(item) -> dict:
     ``onset_err_ms``. Never raises: the input is untrusted.
     """
     name, fid, seg, data = item
+    mark = _W.get("mark")
+    if mark is not None:
+        mark.write_text(name)
+    try:
+        return _process(name, fid, seg, data)
+    finally:
+        if mark is not None:
+            mark.unlink(missing_ok=True)
+
+
+def _process(name, fid, seg, data) -> dict:
     out = dict(name=name, file_id=fid, seg=seg)
     try:
         tok = _W["tok"]
@@ -142,6 +161,11 @@ def process_member(item) -> dict:
         return out
     except Exception as e:  # untrusted input: report and move on
         return {**out, "error": repr(e)}
+
+
+def map_chunk(worker, items) -> list:
+    """Apply ``worker`` to a chunk of members inside one worker process (build_aria's manual imap chunking)."""
+    return [worker(x) for x in items]
 
 
 # ---- held-out deduplication ----
@@ -232,7 +256,7 @@ def finalize_heldout(store_dir, workers: int = 16, val_tokens: int = 2_000_000, 
     test = (p["split"] == "aria_test").to_numpy()
     lo = test & (score < 0.08)
     res = dict(
-        counts={s: _stats(p, s) for s in ("train", "heldout_dup", "aria_val", "aria_test")},
+        counts={s: _stats(p, s) for s in ("train", "heldout_leak", "heldout_dup", "aria_val", "aria_test")},
         dup_frac_by_genre=dup_by_genre,
         hist=dict(edges=[float(e) for e in HIST_EDGES], counts=np.histogram(hs, bins=HIST_EDGES)[0].tolist()),
         frac_03_05=float(((hs >= 0.3) & (hs < 0.5)).mean()) if len(hs) else 0.0,

@@ -3,6 +3,7 @@
 usage: build_aria.py [--tar data/raw/aria/aria-midi-v1-pruned-ext.tar.gz] [--workers 16] [--heldout-frac 0.005]
          [--out data/corpus/aria] [--fingerprint data/fingerprint] [--tokenizer data/tokenizer/tsd10ms.json]
          [--results results] [--val-tokens 2000000] [--min-test-tokens 5000000] [--min-free-gb 10]
+         [--timeout 300] [--skip stuck_members.txt]
 
 The tar is never extracted: the main process reads it in stream mode, keeps members with audio_score >= 0.9
 and hands their bytes to worker processes (symusic parsing, tokenizing, both fingerprint scores) through an
@@ -10,12 +11,21 @@ ordered ``Pool.imap``. Writes tokens.bin, offsets.npy and pieces.parquet in --ou
 or empty members), build_summary.json, then runs ``finalize_heldout`` and writes
 <results>/tokenizer_validation_aria.json and the DONE marker. Exits 1 (no DONE) if aria_test is too small:
 HELDOUT_SMALL is written and the build has to be repeated with --heldout-frac 0.01.
+
+Held-out files (by hash of file_id) that match PiJAMA/JTD get split "heldout_leak": the held-out is drawn from
+P-all, so they never reach train, aria_val, aria_test or heldout_dup. If no result arrives for --timeout seconds
+(a worker died or hung), the build aborts naming the member in stuck_members.txt; rerun with --skip on that file.
+Any abort (timeout, disk check, Ctrl-C) unblocks the feeder thread first so the pool shuts down.
 """
 import argparse
+import collections
+import functools
+import itertools
 import json
+import multiprocessing as mp
+import shutil
 import sys
 import threading
-import multiprocessing as mp
 from pathlib import Path
 
 import numpy as np
@@ -23,7 +33,7 @@ import pandas as pd
 
 import jazzloop.guard as guard
 from jazzloop.aria import (finalize_heldout, init_worker, is_heldout, iter_tar_members, load_metadata,
-                           parse_member_name, process_member)
+                           map_chunk, parse_member_name, process_member)
 from jazzloop.corpus import TokenStore, ensure_free_space
 from jazzloop.fingerprint import FP_MAIN, FP_NOVOTE
 
@@ -39,12 +49,14 @@ class _Feeder:
     """Generator over (name, file_id, seg, bytes) to dispatch, with bounded in-flight items (backpressure).
 
     ``Pool.imap`` drains its input in a background thread; without the semaphore it would read the whole tar
-    into memory. Runs in that thread: it only appends to its own lists.
+    into memory. Runs in that thread: it only appends to its own lists and to ``inflight`` (names dispatched,
+    not yet consumed; the main thread pops them in the same order). Members named in ``skip`` (deny-list) are
+    logged, not dispatched.
     """
 
-    def __init__(self, tar, max_inflight: int):
+    def __init__(self, tar, max_inflight: int, skip=frozenset()):
         self.tar, self.sem, self.stop = tar, threading.Semaphore(max_inflight), threading.Event()
-        self.meta, self.skipped = None, []
+        self.meta, self.skipped, self.skip, self.inflight = None, [], frozenset(skip), collections.deque()
         self.n_midi = self.n_low = 0
 
     def __iter__(self):
@@ -56,6 +68,9 @@ class _Feeder:
             if key is None:
                 continue
             self.n_midi += 1
+            if name in self.skip:
+                self.skipped.append(dict(name=name, file_id=key[0], seg=key[1], reason="deny-list (--skip)"))
+                continue
             m = None if self.meta is None else self.meta.get(key)
             if m is None:
                 self.skipped.append(dict(name=name, file_id=key[0], seg=key[1], reason="no metadata"))
@@ -66,6 +81,7 @@ class _Feeder:
             while not self.sem.acquire(timeout=1.0):
                 if self.stop.is_set():
                     return
+            self.inflight.append(name)
             yield (name, key[0], key[1], data)
 
 
@@ -79,41 +95,89 @@ def _validation(rt: list, onset_err: list) -> dict:
                 ok=bool(not fails and mean <= MAX_MEAN_ERR_MS and p95 <= MAX_P95_ERR_MS))
 
 
-def build(a) -> int:
+def _stuck(out: Path, mark_dir: Path, feeder: _Feeder, timeout: float) -> SystemExit:
+    """Name the member a dead or hung worker was processing (its marker file), else the oldest unconsumed one."""
+    marked = set()
+    for f in mark_dir.iterdir():
+        try:
+            marked.add(f.read_text())
+        except OSError:
+            pass
+    names = sorted(marked & set(feeder.inflight))
+    if not names and feeder.inflight:
+        names = [feeder.inflight[0]]
+    (out / "stuck_members.txt").write_text("".join(n + "\n" for n in names))
+    return SystemExit(f"no result for {timeout:.0f} s: a worker died or hung on {', '.join(names) or '?'} "
+                      f"(listed in {out / 'stuck_members.txt'}); rerun with --skip {out / 'stuck_members.txt'}")
+
+
+def _consume(a, out: Path, mark_dir: Path, pool, feeder: _Feeder, worker, sink) -> None:
+    """Ordered results with a timeout per chunk; disk check every DISK_CHECK_EVERY members.
+
+    Chunks of CHUNKSIZE members are formed here and sent with ``imap(chunksize=1)``: same batching as
+    ``imap(chunksize=64)``, but that one returns a plain generator without ``next(timeout=...)``.
+    """
+    it = pool.imap(functools.partial(map_chunk, worker), itertools.batched(feeder, CHUNKSIZE), chunksize=1)
+    k = 0
+    while True:
+        try:
+            chunk = it.next(timeout=a.timeout)
+        except StopIteration:
+            return
+        except mp.TimeoutError:
+            raise _stuck(out, mark_dir, feeder, a.timeout) from None
+        for r in chunk:
+            feeder.inflight.popleft()
+            feeder.sem.release()
+            k += 1
+            if k % DISK_CHECK_EVERY == 0:
+                ensure_free_space(out, a.min_free_gb)
+                print(f"{k} members processed", flush=True)
+            sink(r)
+
+
+def build(a, worker=process_member, initializer=init_worker) -> int:
+    """``worker``/``initializer`` are injectable for tests (they must be importable by spawned workers)."""
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for f in ("DONE", "HELDOUT_SMALL"):
+    for f in ("DONE", "HELDOUT_SMALL", "stuck_members.txt"):
         (out / f).unlink(missing_ok=True)
+    mark_dir = out / ".inflight"
+    shutil.rmtree(mark_dir, ignore_errors=True)
+    mark_dir.mkdir()
     ensure_free_space(out, a.min_free_gb)
-    feeder = _Feeder(a.tar, max_inflight=max(1, a.workers) * CHUNKSIZE * 4)
+    skip = set(Path(a.skip).read_text().split()) if a.skip else set()
+    feeder = _Feeder(a.tar, max_inflight=max(1, a.workers) * CHUNKSIZE * 4, skip=skip)
     writer = TokenStore.append_writer(out)
     rows, rt, onset_err = [], [], []
-    try:
-        # spawn: the feeder thread must not be forked along; workers import jazzloop afresh
-        ctx = mp.get_context("spawn")
-        with ctx.Pool(a.workers, initializer=init_worker, initargs=(a.fingerprint, a.tokenizer)) as pool:
-            for k, r in enumerate(pool.imap(process_member, iter(feeder), chunksize=CHUNKSIZE), 1):
-                feeder.sem.release()
-                if k % DISK_CHECK_EVERY == 0:
-                    ensure_free_space(out, a.min_free_gb)
-                    print(f"{k} members processed", flush=True)
-                if "error" in r:
-                    feeder.skipped.append(dict(name=r["name"], file_id=r["file_id"], seg=r["seg"], reason=r["error"]))
-                    continue
-                m = feeder.meta[(r["file_id"], r["seg"])]
-                split = "heldout" if is_heldout(r["file_id"], a.heldout_frac) else "train"
-                rows.append(dict(file_id=r["file_id"], seg=r["seg"], **m, n_notes=r["n_notes"],
-                                 n_tokens=len(r["ids"]), seconds=r["seconds"], leak_main=r["leak_main"],
-                                 leak_novote=r["leak_novote"], leak_ref=r["leak_ref"], split=split,
-                                 in_pool=(split == "train") and r["leak_main"] < FP_MAIN["threshold"]
-                                 and r["leak_novote"] < FP_NOVOTE["threshold"],
-                                 group=r["file_id"], heldout_score=np.nan))
-                writer.add(r["ids"], None)
-                if "rt_ok" in r:
-                    rt.append((r["name"], r["rt_ok"]))
-                    onset_err.append(r["onset_err_ms"])
-    finally:
-        feeder.stop.set()
+
+    def sink(r):
+        if "error" in r:
+            feeder.skipped.append(dict(name=r["name"], file_id=r["file_id"], seg=r["seg"], reason=r["error"]))
+            return
+        m = feeder.meta[(r["file_id"], r["seg"])]
+        leak = r["leak_main"] >= FP_MAIN["threshold"] or r["leak_novote"] >= FP_NOVOTE["threshold"]
+        # the held-out is drawn from P-all: a held-out file that leaks is set apart, never train/val/test
+        split = (("heldout_leak" if leak else "heldout") if is_heldout(r["file_id"], a.heldout_frac)
+                 else "train")
+        rows.append(dict(file_id=r["file_id"], seg=r["seg"], **m, n_notes=r["n_notes"], n_tokens=len(r["ids"]),
+                         seconds=r["seconds"], leak_main=r["leak_main"], leak_novote=r["leak_novote"],
+                         leak_ref=r["leak_ref"], split=split, in_pool=(split == "train") and not leak,
+                         group=r["file_id"], heldout_score=np.nan))
+        writer.add(r["ids"], None)
+        if "rt_ok" in r:
+            rt.append((r["name"], r["rt_ok"]))
+            onset_err.append(r["onset_err_ms"])
+
+    # spawn: the feeder thread must not be forked along; workers import jazzloop afresh
+    ctx = mp.get_context("spawn")
+    with ctx.Pool(a.workers, initializer=initializer, initargs=(a.fingerprint, a.tokenizer, str(mark_dir))) as pool:
+        try:
+            _consume(a, out, mark_dir, pool, feeder, worker, sink)
+        finally:
+            # before Pool.__exit__: terminate() joins the task-handler thread, which may sit in the feeder
+            feeder.stop.set()
+    shutil.rmtree(mark_dir, ignore_errors=True)
     if feeder.meta is None:
         raise SystemExit("metadata.json not found in the tar")
     writer.close(pd.DataFrame(rows, columns=COLUMNS))
@@ -140,7 +204,7 @@ def build(a) -> int:
     return 0
 
 
-def main(argv=None) -> int:
+def main(argv=None, **build_kw) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--tar", default="data/raw/aria/aria-midi-v1-pruned-ext.tar.gz")
     ap.add_argument("--workers", type=int, default=16)
@@ -152,10 +216,14 @@ def main(argv=None) -> int:
     ap.add_argument("--val-tokens", type=int, default=2_000_000)
     ap.add_argument("--min-test-tokens", type=int, default=5_000_000)
     ap.add_argument("--min-free-gb", type=float, default=10.0)
+    ap.add_argument("--timeout", type=float, default=300.0,
+                    help="abort if no result arrives for this many seconds (dead or hung worker)")
+    ap.add_argument("--skip", default=None, help="file with member names to bypass (one per line), e.g. "
+                    "the stuck_members.txt of an aborted run")
     a = ap.parse_args(argv)
     if a.workers < 1:
         ap.error("--workers must be >= 1 (MIDI parsing runs in worker processes)")
-    return build(a)
+    return build(a, **build_kw)
 
 
 if __name__ == "__main__":

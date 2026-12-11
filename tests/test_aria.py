@@ -81,11 +81,11 @@ def _write_refs(fp_dir: Path, refs):
 
 @pytest.fixture(scope="module")
 def synth(tmp_path_factory):
-    """Synthetic Aria tar: metadata.json first, a non-MIDI member, a directory, then 8 MIDIs."""
+    """Synthetic Aria tar: metadata.json first, a non-MIDI member, a directory, then 9 MIDIs."""
     d = tmp_path_factory.mktemp("aria")
     ref_a, ref_b = _melody(400, 11), _melody(3000, 12)
     _write_refs(d / "fp", [ref_a, ref_b, _melody(300, 13)])
-    held = _find_ids(lambda f: aria.is_heldout(f), 2)
+    held = _find_ids(lambda f: aria.is_heldout(f), 3)
     rt = _find_ids(lambda f: _h(f) % 650 == 1 and not aria.is_heldout(f), 1)
     train = _find_ids(lambda f: not aria.is_heldout(f) and _h(f) % 650 != 1, 5)
     same_rec = _melody(400, 21)
@@ -98,6 +98,7 @@ def synth(tmp_path_factory):
         "same_held": (held[0], 0, 0.93, _midi(same_rec), "pop"),
         "held_ok": (held[1], 0, 0.99, _midi(_melody(300, 40)), None),
         "rt": (rt[0], 2, 0.92, _midi(_melody(250, 50)), "classical"),
+        "held_leak": (held[2], 0, 0.98, _midi(ref_a), "jazz"),  # held-out file that is a PiJAMA recording
     }
     meta = {}
     for fid, seg, score, _, genre in files.values():
@@ -114,7 +115,16 @@ def synth(tmp_path_factory):
         tf.addfile(di)
         for fid, seg, _, data, _ in files.values():
             _add(tf, f"data/{fid[:2]}/{fid}_{seg}.mid", data)
-    return dict(dir=d, tar=tar, files=files)
+    # second tar for the abort paths: 4 good members, then one that makes the patched worker crash or hang
+    tar2 = d / "aria_bad.tar.gz"
+    ids2 = _find_ids(lambda f: not aria.is_heldout(f), 5, start=70000)
+    meta2 = {f: {"metadata": {}, "audio_scores": {"0": 0.95}} for f in ids2}
+    with tarfile.open(tar2, "w:gz") as tf:
+        _add(tf, "metadata.json", json.dumps(meta2).encode())
+        for i, f in enumerate(ids2):
+            _add(tf, f"data/{f[:2]}/{f}_0.mid", b"BOOM" if i == 3 else _midi(_melody(60, 300 + i)))
+    bad = f"data/{ids2[3][:2]}/{ids2[3]}_0.mid"
+    return dict(dir=d, tar=tar, files=files, tar_bad=tar2, bad_member=bad)
 
 
 def _tok_json(tok, d: Path) -> Path:
@@ -158,7 +168,7 @@ def test_heldout_by_file_id():
 
 def test_metadata_and_tar_stream(synth):
     names = [n for n, _ in aria.iter_tar_members(str(synth["tar"]))]
-    assert names[:2] == ["tests.json", "metadata.json"] and "data/zz" not in names and len(names) == 10
+    assert names[:2] == ["tests.json", "metadata.json"] and "data/zz" not in names and len(names) == 11
     raw = dict(aria.iter_tar_members(str(synth["tar"])))["metadata.json"]
     md = aria.load_metadata(raw)
     fid = synth["files"]["copy"][0]
@@ -184,11 +194,11 @@ def test_stream_build(synth, tok, tmp_path, monkeypatch):
                                     "in_pool", "group"]
     key = {(r.file_id, int(r.seg)): i for i, r in enumerate(p.itertuples())}
     assert (F["low"][0], 0) not in key and (F["corrupt"][0], 0) not in key  # score 0.5 never dispatched
-    assert len(p) == 6
+    assert len(p) == 7
     assert (p["group"] == p["file_id"]).all()
     # stream order is kept
-    order = [k for k in ("copy", "stretched", "same_train", "same_held", "held_ok", "rt")]
-    assert [key[(F[k][0], F[k][1])] for k in order] == list(range(6))
+    order = [k for k in ("copy", "stretched", "same_train", "same_held", "held_ok", "rt", "held_leak")]
+    assert [key[(F[k][0], F[k][1])] for k in order] == list(range(7))
     c = p.iloc[key[(F["copy"][0], 0)]]
     assert c["leak_main"] >= 0.08 and not c["in_pool"] and c["leak_ref"] == 0 and c["performer"] == "tatum"
     s = p.iloc[key[(F["stretched"][0], 1)]]
@@ -200,7 +210,12 @@ def test_stream_build(synth, tok, tmp_path, monkeypatch):
     assert h["split"] == "heldout_dup" and h["heldout_score"] >= 0.5 and not h["in_pool"]
     v = p.iloc[key[(F["held_ok"][0], 0)]]
     assert v["split"] == "aria_val" and v["heldout_score"] < 0.08 and pd.isna(v["genre"])
-    assert set(p["split"]) == {"train", "heldout_dup", "aria_val"}
+    # a held-out file matching PiJAMA/JTD is drawn out of P-all: never train, val, test nor dedup (ruling)
+    lk = p.iloc[key[(F["held_leak"][0], 0)]]
+    assert lk["split"] == "heldout_leak" and lk["leak_main"] >= 0.08 and not lk["in_pool"]
+    assert pd.isna(lk["heldout_score"])
+    assert set(p["split"]) == {"train", "heldout_dup", "aria_val", "heldout_leak"}
+    assert TokenStore(out).ids("heldout_leak").tolist() == [key[(F["held_leak"][0], 0)]]
     # tokens == BOS + encode(snap(quantize(clean(read_midi)))) + EOS, computed directly
     for k in order:
         fid, seg, _, data, _ = F[k]
@@ -237,6 +252,7 @@ def _heldout_store(tok, d: Path):
         ids.append(x)
         rows.append(dict(file_id=fids[i], seg=0, genre=["jazz", "pop"][i % 2], n_tokens=len(x),
                          split="train" if i < len(train) else "heldout", group=fids[i]))
+    rows[-1]["split"] = "heldout_leak"  # last new tune: a held-out file that leaks to PiJAMA/JTD
     TokenStore.write(d, ids, pd.DataFrame(rows))
     return fids, len(train)
 
@@ -252,12 +268,13 @@ def test_finalize_heldout(tmp_path, tok):
     assert p["split"].iloc[nt] == "heldout_dup" and p["heldout_score"].iloc[nt] >= 0.99
     other = p.iloc[nt + 1]
     assert 0.08 <= other["heldout_score"] < 0.5 and other["split"] in ("aria_val", "aria_test")
-    rest = p.iloc[nt + 2:]
+    assert p["split"].iloc[-1] == "heldout_leak" and pd.isna(p["heldout_score"].iloc[-1])
+    rest = p.iloc[nt + 2:-1]
     assert (rest["heldout_score"] < 0.08).all()
     val, test = p[p["split"] == "aria_val"], p[p["split"] == "aria_test"]
     assert val["n_tokens"].sum() >= 3000 and len(test) > 0
     assert set(val["file_id"]).isdisjoint(test["file_id"])
-    assert len(val) + len(test) + 1 == len(p) - nt
+    assert len(val) + len(test) + 2 == len(p) - nt
     # aria_val = the first files by sha1(file_id)
     order = sorted(set(val["file_id"]) | set(test["file_id"]), key=lambda f: hashlib.sha1(f.encode()).hexdigest())
     assert set(order[:len(val)]) == set(val["file_id"])
@@ -266,7 +283,8 @@ def test_finalize_heldout(tmp_path, tok):
     assert res["counts"]["aria_val"]["tokens"] == int(val["n_tokens"].sum())
     assert res["counts"]["heldout_dup"]["rows"] == 1
     assert res["dup_frac_by_genre"] == {"jazz": pytest.approx(1 / 5), "pop": 0.0}
-    assert sum(res["hist"]["counts"]) == len(p) - nt
+    assert sum(res["hist"]["counts"]) == len(p) - nt - 1
+    assert res["counts"]["heldout_leak"]["rows"] == 1
     assert res["test_below_008"]["rows"] == int((test["heldout_score"] < 0.08).sum())
     # tiny aria_test -> HELDOUT_SMALL, flagged in the return value; rerunning is idempotent otherwise
     res2 = aria.finalize_heldout(d, workers=2, val_tokens=3000, min_test_tokens=10**9, tokenizer=tok_path)
@@ -304,9 +322,10 @@ def test_report_data(tmp_path, tok, monkeypatch):
     p["leak_ref"] = [0, 1, -1, 2] + [-1] * (n - 4)
     p["in_pool"] = (p["split"] == "train") & (p["leak_main"] < 0.08) & (p["leak_novote"] < 0.10)
     sc = np.full(n, np.nan)
-    sc[nt:] = [0.9, 0.35, 0.01, 0.02, 0.0, 0.1, 0.0, 0.0, 0.03, 0.0]
+    sc[nt:-1] = [0.9, 0.35, 0.01, 0.02, 0.0, 0.1, 0.0, 0.0, 0.03]
     p["heldout_score"] = sc
-    p.loc[nt:, "split"] = ["heldout_dup"] + ["aria_val"] * 3 + ["aria_test"] * 6
+    p.loc[nt:, "split"] = ["heldout_dup"] + ["aria_val"] * 3 + ["aria_test"] * 5 + ["heldout_leak"]
+    p.loc[n - 1, "leak_main"] = 0.3
     p.to_parquet(d / "pieces.parquet", index=False)
     rd = _load_script("report_data")
     rc = rd.main(["--aria", str(d), "--fingerprint", str(tmp_path / "nofp"), "--corpus", str(tmp_path / "nocorpus"),
@@ -317,4 +336,93 @@ def test_report_data(tmp_path, tok, monkeypatch):
     assert "0,04–0,08" in leak and "heldout_score" in leak
     assert "AVISO" in leak and "se mantiene en 0,5" in leak  # 1 of 10 held-out in [0.3, 0.5) > 2 %
     assert "< 0,08" in leak
+    assert "heldout_leak (held-out con fuga, fuera de val/test): 1 segmentos" in leak
     assert "P-all" in stats and str(int(p.loc[p["in_pool"], "n_tokens"].sum())) in stats.replace(".", "")
+
+
+_DRIVER = '''
+import importlib.util, sys, time
+
+
+def run():
+    spec = importlib.util.spec_from_file_location("build_aria", sys.argv[1])
+    ba = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ba)
+    mode, argv = sys.argv[2], sys.argv[3:]
+    if mode == "disk":
+        # tiny in-flight bound so the feeder thread is blocked on backpressure when the disk check aborts
+        ba.CHUNKSIZE, ba.DISK_CHECK_EVERY = 1, 1
+        calls = [0]
+
+        def efs(*a, **k):
+            calls[0] += 1
+            if calls[0] >= 2:
+                time.sleep(2.5)  # let the feeder thread park in its backpressure wait first
+                raise SystemExit("not enough disk space (test)")
+        ba.ensure_free_space = efs
+        return ba.main(argv)
+    import crashy
+    return ba.main(argv, initializer=crashy.init)
+
+
+if __name__ == "__main__":  # spawned workers re-import this module
+    sys.exit(run())
+'''
+
+_CRASHY = '''
+import os, time
+from jazzloop import aria
+
+def init(*args):
+    aria.init_worker(*args)
+    real = aria.read_midi
+    def read_midi(data, **kw):
+        if data == b"BOOM":
+            if os.environ["CRASH_MODE"] == "exit":
+                os._exit(1)
+            time.sleep(3600)
+        return real(data, **kw)
+    aria.read_midi = read_midi
+'''
+
+
+def _run_driver(tmp_path, mode, argv, env_extra=None, timeout=120):
+    import os
+    import subprocess
+    import sys
+    (tmp_path / "driver.py").write_text(_DRIVER)
+    (tmp_path / "crashy.py").write_text(_CRASHY)
+    env = {**os.environ, "PYTHONPATH": str(tmp_path), **(env_extra or {})}
+    return subprocess.run([sys.executable, str(tmp_path / "driver.py"), str(ROOT / "scripts" / "build_aria.py"), mode,
+                           *argv], capture_output=True, text=True, timeout=timeout, env=env, cwd=tmp_path)
+
+
+def _argv(synth, tok, out, results, tar, extra=()):
+    return ["--tar", str(tar), "--out", str(out), "--fingerprint", str(synth["dir"] / "fp"),
+            "--tokenizer", str(_tok_json(tok, synth["dir"])), "--results", str(results), "--min-free-gb", "0",
+            "--val-tokens", "1", "--min-test-tokens", "0", *extra]
+
+
+def test_disk_abort_mid_stream_does_not_hang(synth, tok, tmp_path):
+    r = _run_driver(tmp_path, "disk", _argv(synth, tok, tmp_path / "aria", tmp_path / "res", synth["tar"],
+                                             ["--workers", "1"]), timeout=60)
+    assert r.returncode != 0 and "not enough disk space (test)" in r.stderr
+    assert not (tmp_path / "aria" / "DONE").exists()
+
+
+@pytest.mark.parametrize("crash_mode", ["exit", "hang"])
+def test_worker_crash_or_hang_aborts_naming_member(synth, tok, tmp_path, crash_mode):
+    out = tmp_path / "aria"
+    base = _argv(synth, tok, out, tmp_path / "res", synth["tar_bad"], ["--workers", "2", "--timeout", "8"])
+    r = _run_driver(tmp_path, "crash", base, {"CRASH_MODE": crash_mode})
+    bad = synth["bad_member"]
+    assert r.returncode != 0 and bad in r.stderr and "--skip" in r.stderr
+    assert (out / "stuck_members.txt").read_text().split() == [bad]
+    assert not (out / "DONE").exists()
+    # rerun with the deny-list: the member is bypassed and logged, the build completes
+    (tmp_path / "skip.txt").write_text(bad + "\n")
+    r = _run_driver(tmp_path, "crash", base + ["--skip", str(tmp_path / "skip.txt")], {"CRASH_MODE": crash_mode})
+    assert r.returncode == 0, r.stderr
+    assert (out / "DONE").exists() and len(TokenStore(out).pieces) == 4
+    sk = pd.read_csv(out / "skipped.csv")
+    assert sk["name"].tolist() == [bad] and sk["reason"].tolist() == ["deny-list (--skip)"]

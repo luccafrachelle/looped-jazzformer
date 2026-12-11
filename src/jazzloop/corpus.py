@@ -15,7 +15,7 @@ from .notes import NOTE_DTYPE, PITCH_MAX, PITCH_MIN, clean
 
 MIN_FREE_GB = 10.0
 KNOWN_SPLITS = frozenset({"all", "train", "val", "test", "test_title_disjoint", "jtd_eval",
-                          "heldout", "heldout_dup", "aria_val", "aria_test"})
+                          "heldout", "heldout_leak", "heldout_dup", "aria_val", "aria_test"})
 
 
 def ensure_free_space(path, min_free_gb: float = MIN_FREE_GB, need_bytes: int = 0) -> None:

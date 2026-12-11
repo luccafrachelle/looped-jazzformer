@@ -106,6 +106,10 @@ def heldout_section(p: pd.DataFrame) -> list[str]:
     L += ["", "### Fracción descartada por género", "", "| género | descartados | held-out | fracción |",
           "|---|---|---|---|"]
     L += [f"| {k} | {_n(v.sum())} | {_n(len(v))} | {_pct(v.mean())} |" for k, v in g]
+    nl = p["split"] == "heldout_leak"
+    L.append(f"\nheldout_leak (held-out con fuga, fuera de val/test): {_n(nl.sum())} segmentos "
+             f"({_n(p.loc[nl, 'file_id'].nunique())} archivos, {_n(p.loc[nl, 'n_tokens'].sum())} tokens); "
+             "el held-out sale de P-all, así que estos archivos no entran en ningún split.")
     t = h[h["split"] == "aria_test"]
     lo = t["heldout_score"] < 0.08
     L += ["", f"Subconjunto de Aria-test con heldout_score < 0,08 (robustez de PRE, §8.2): {_n(lo.sum())} de "
@@ -163,7 +167,8 @@ def corpus_stats(p: pd.DataFrame, st: TokenStore, tok: Tok) -> list[str]:
     L = ["# Estadísticas del corpus de Aria (PLAN §4.6–4.7)", "",
          "| conjunto | segmentos | archivos | horas | notas | tokens | tokens/nota | notas/s |",
          "|---|---|---|---|---|---|---|---|"]
-    sets = [("P-all (in_pool)", pool)] + [(sp, p["split"] == sp) for sp in ("train",) + HELDOUT_SPLITS[1:]]
+    sets = [("P-all (in_pool)", pool)] + [(sp, p["split"] == sp)
+                                          for sp in ("train", "heldout_leak") + HELDOUT_SPLITS[1:]]
     sets.append(("todo", pd.Series(True, index=p.index)))
     for name, m in sets:
         q = p[m]
