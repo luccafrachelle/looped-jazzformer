@@ -1,0 +1,26 @@
+{
+  "ratio_real": 1.0436112145599097,
+  "ratio_shuffled": 0.9643685672243067,
+  "contrast": 0.07924264733560293,
+  "lo": 0.06066119771432437,
+  "hi": 0.09821611777711566,
+  "n_pieces": 1294,
+  "n_pianists": 34,
+  "passes": true,
+  "n_shuffles": 20,
+  "n_boot": 10000,
+  "n_boot_dropped": 0,
+  "seed": 0,
+  "ratio_ge_1_2": false,
+  "n_skipped": 0,
+  "criterion": "lo > 0 (contrast real - mean of random pitch classes)",
+  "reference": {
+    "ratio_real": 1.028,
+    "ratio_shuffled": 0.952,
+    "contrast": 0.076,
+    "lo": 0.054,
+    "hi": 0.1,
+    "n_pianists": 29,
+    "source": "critic round 2 (N2), 2,000 bootstrap resamples"
+  }
+}
