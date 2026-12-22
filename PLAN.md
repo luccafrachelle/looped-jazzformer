@@ -555,6 +555,14 @@ Si no entra, dos salidas:
 - **G8 y Lr:** un solo config (LR de PRE, dropout 0,1), semilla 0. Son descriptivos (ρ_SCR y Lr en SCR).
 - **Brecha train–val:** al final de cada rama, bpn sobre un subconjunto fijo de 2M tokens de PiJAMA-train, sin aumentos ni dropout.
 
+**Enmienda del 2026-12-22: SCR-32.** Se decidió después de ver PiJAMA-val y antes del preregistro y de cualquier evaluación en test.
+- **Motivo:** en los 4 brazos, la rama elegida de SCR fue la última (época 16), así que el horizonte quedó corto. L4 seguía mejorando más rápido: de la época 8 a la 16 bajó de 13,37 a 12,60 en val (semilla 0), contra 12,86 a 12,47 de G20. H3 comparaba así un brazo poco entrenado con otro casi terminado.
+- **Qué se corre:** `scr32_L4_s{0,1,2}` y `scr32_G20_s{0,1,2}`, desde cero, con el config ya elegido en `scr_choice.json` y ramas en las épocas {2, 4, 8, 16, 32}. La regla de parada y la elección de rama no cambian.
+- **Qué decide:** H3 se decide con SCR-32. El mismo criterio con las corridas de 16 épocas se reporta siempre al lado. Si las dos lecturas difieren, se reporta que H3 depende del horizonte de entrenamiento.
+- **Lo que se sabía al decidir:** en val, a 16 épocas, Δ_SCR − Δ_FT ≈ −0,007, con signos mezclados en las 9 combinaciones: H3 no se cumpliría. La extensión puede favorecer a L4, y así se declara.
+- **Límites:** LR y dropout se eligieron a 16 épocas y no se vuelven a elegir. El dropout de G20 (0,3) quedó en el borde de su grilla. FT no se extiende. G8 y Lr no se extienden, así que ρ_SCR sigue siendo a 16 épocas.
+- **No hay más extensiones:** si a 32 épocas la mejor rama vuelve a ser la última, se reporta como no saturado.
+
 ### 7.6 Monitores, divergencia y recurrencia (en todas las corridas)
 
 - **Siempre:** pérdida, bpn de val, LR, norma del gradiente, tok/s, y potencia, clock y temperatura (nvidia-smi cada 30 s, a un log).
@@ -610,7 +618,7 @@ Si no entra, dos salidas:
 
   Si no, se dice "no distinguible".
 - **ρ (H2):** se reporta sólo si bpn_G8 − bpn_G20 > 2 errores estándar, con IC por álbum, y se lee contra la banda de texto 0,36–0,53 (§3). ρ_SCR es descriptivo.
-- **H3:** con Δ_reg = bpn(L4) − bpn(G20) por pieza, promediado entre las 3 semillas de cada régimen, H3 se cumple si el IC 95 % por álbum de Δ_SCR − Δ_FT queda por debajo de 0 y el signo de Δ_SCR,s − Δ_FT,s′ es negativo en las 9 combinaciones (s, s′). Emparejar la semilla s de SCR con la s de FT sería arbitrario, porque nada las vincula (crítica N6).
+- **H3:** con Δ_reg = bpn(L4) − bpn(G20) por pieza, promediado entre las 3 semillas de cada régimen, H3 se cumple si el IC 95 % por álbum de Δ_SCR − Δ_FT queda por debajo de 0 y el signo de Δ_SCR,s − Δ_FT,s′ es negativo en las 9 combinaciones (s, s′). Emparejar la semilla s de SCR con la s de FT sería arbitrario, porque nada las vincula (crítica N6). Desde la enmienda de §7.5, Δ_SCR es el de SCR-32; el de 16 épocas se reporta al lado.
 - **H4:** bootstrap por álbum de [bpn(r) − bpn(r_mín)]/bpn(r_mín) en Lr-FT, sobre los bits por pieza promediados entre las 3 semillas; cada curva por semilla se reporta. r_mín es el r de menor bpn en {1, 2, 3, 4, 5, 6, 8, 12} ∪ {r*}, siempre ≤ 12: 16 y 24 no lo mueven. Se cumple si bpn(r=4) < bpn(r=1) con IC, y si para todo r ∈ [6, 12] la cota superior del IC queda < 0,5 %.
 - **H6** es descriptiva: métricas con IC por bootstrap de prompts, sin test.
 - **Solapamiento de composiciones:** cuando versiones de una obra de test aparecen en train, el NLL de ese grupo baja hasta un 30 % (2611.28765, según el informe de tokenización).

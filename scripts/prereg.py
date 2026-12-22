@@ -13,14 +13,15 @@ Refuses (exit 1, writes nothing) unless:
 - every input exists with its P25 keys: lr_choice, recurrence_check (plan B, if any, already passed),
   recurrence_pre (L4 and Lr), h5_mode, ft_choice and scr_choice (the 4 arms each, and each chosen
   configs/<run>.yaml exists), tau, rstar and hcdf_validation;
-- every run going to test (PRE: 5; FT: 4 arms x 3 seeds + G8-s1; SCR: the chosen ones and their seeds), resolved
+- every run going to test (PRE: 5; FT: 4 arms x 3 seeds + G8-s1; SCR: the chosen ones and their seeds; SCR-32:
+  L4 and G20 x 3 seeds, PLAN §7.5 amendment), resolved
   with ``jazzloop.runs.resolve_run`` (P27), has DONE, a config.yaml and a checkpoint (best.pt, else final.pt).
 
 prereg.md (Spanish) holds the git commit (HEAD), the runs with the sha256 of their config.yaml and checkpoint,
 the val choices and the sha256 of their configs/<run>.yaml, τ* and r*, the recurrence rules and results with the
 interpretation flags (and the plan-B confound if it was used), the H5 label with the HCDF validation history and
 the implementation differences against the critic's reference, ``H5_ANALYSIS_CHOICES``, the numeric thresholds,
-and a verbatim copy of PLAN §3, §7.6, §8.1–§8.3 and the §11 recurrence and HCDF rows. prereg.sha256 is in
+and a verbatim copy of PLAN §3, §7.5, §7.6, §8.1–§8.3 and the §11 recurrence and HCDF rows. prereg.sha256 is in
 sha256sum format (P10): ``<hex>  prereg.md``. Commit results/prereg.md, prereg.sha256 and test_runs.txt next.
 
 results/ is ``jazzloop.guard.RESULTS_DIR``; the project root (git work tree, runs/) is its parent.
@@ -211,6 +212,7 @@ def runs_for_test(inp: dict) -> list[tuple[str, str, str]]:
     out += [("ft", "ft_G8s1", JAZZ_SPLITS)]
     out += [("scr", f"scr_{a}_s0", JAZZ_SPLITS) for a in ARMS]
     out += [("scr", f"scr_{a}_s{s}", JAZZ_SPLITS) for a in SEED_ARMS_SCR for s in (1, 2)]
+    out += [("scr32", f"scr32_{a}_s{s}", JAZZ_SPLITS) for a in SEED_ARMS_SCR for s in (0, 1, 2)]
     return out
 
 
@@ -231,7 +233,7 @@ def describe_runs(root: Path, runs: Path, names) -> list[dict]:
 
 
 def plan_sections(plan: str) -> str:
-    """Verbatim PLAN §3, §7.6, §8.1, §8.2, §8.3 and the §11 rows on recurrence and HCDF."""
+    """Verbatim PLAN §3, §7.5, §7.6, §8.1, §8.2, §8.3 and the §11 rows on recurrence and HCDF."""
     lines = plan.splitlines()
 
     def block(prefix: str) -> str:
@@ -241,7 +243,7 @@ def plan_sections(plan: str) -> str:
                     if lines[j].startswith("#") and len(lines[j].split()[0]) <= level), len(lines))
         return "\n".join(lines[start:end]).rstrip("-\n ") + "\n"
 
-    parts = [block("## 3."), block("### 7.6"), block("### 8.1"), block("### 8.2"), block("### 8.3")]
+    parts = [block("## 3."), block("### 7.5"), block("### 7.6"), block("### 8.1"), block("### 8.2"), block("### 8.3")]
     rows = [ln for ln in lines if ln.startswith("| El looped ignora la recurrencia") or
             ln.startswith("| HCDF no mide")]
     parts.append("### §11 (filas de recurrencia y HCDF)\n\n| Riesgo | Señal | Acción |\n|---|---|---|\n" +
@@ -263,7 +265,8 @@ def thresholds() -> dict:
         "rstar": {"tol": stats.RSTAR_TOL, "r_cap": stats.R_CAP},
         "recurrence_rel": stats.RECUR_REL, "aria_subset_heldout_score_lt": stats.HELDOUT_SUBSET_MAX,
         "pre_noise": "|bpn(G8-FT) − bpn(G8s1-FT)| > |Δ afirmado| / 2 → no robusta al ruido de PRE",
-        "h3": "IC 95 % por álbum de Δ_SCR − Δ_FT < 0 y signo negativo en las 9 combinaciones (s, s′)",
+        "h3": "IC 95 % por álbum de Δ_SCR − Δ_FT < 0 y signo negativo en las 9 combinaciones (s, s′); decide "
+              "SCR-32 (enmienda de §7.5) y se reporta siempre al lado el mismo criterio con SCR a 16 épocas",
         "h5": {"min_coef": 0.05, "p_wcb_lt": 0.05, "p_perm_le": 0.05, "n_wcb": 9999, "n_placebo": 99},
     }
 
@@ -287,7 +290,7 @@ def render(root: Path, inp: dict, h5: dict, run_rows: list[dict], plan_path: Pat
         "capa de datos abre los splits de test sólo si el sha256 de este archivo coincide con `prereg.sha256`.\n",
         "## 1. Corridas que se evalúan en test\n",
         "PRE: los 5 modelos en Aria-test. FT: 4 brazos × 3 semillas + G8-s1; SCR: las corridas elegidas y sus "
-        "semillas; todas en PiJAMA-test (el test con título disjunto sale de las mismas filas) y JTD. Barrido de r "
+        "semillas; SCR-32: L4 y G20 × 3 semillas (enmienda de §7.5); todas en PiJAMA-test (el test con título disjunto sale de las mismas filas) y JTD. Barrido de r "
         "en test: Lr-FT (3 semillas) con r ∈ {1, 2, 3, 4, 5, 6, 8, 12, 16, 24} ∪ {r*}; L4-FT s0 con "
         "r ∈ {2, 3, 4, 5, 6, 8}. Los reinicios con media LR (`_lr2`) reemplazan a la corrida divergida (P27).\n",
         "| Régimen | Corrida | Directorio | Destino real | Splits | sha256 config.yaml | Checkpoint | sha256 checkpoint |",

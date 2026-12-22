@@ -177,11 +177,19 @@ def test_make_configs_counts(mc, tmp_path):
     assert all(c["model"]["dropout"] == 0.3 and c["lr"] == pytest.approx(0.5 * LR[_arm_of(c["name"])])
                for c in scrs)
 
+    s32 = _make(mc, tmp_path, "scr32")  # PLAN §7.5 amendment: chosen config, one more branch, new names
+    assert [c["name"] for c in s32] == [f"scr32_{a}_s{s}" for a in ("L4", "G20") for s in (0, 1, 2)]
+    assert [c["seed"] for c in s32] == [0, 1, 2] * 2
+    assert all(c["branch_epochs"] == [2, 4, 8, 16, 32] for c in s32) and scrs[0]["branch_epochs"] == [2, 4, 8, 16]
+    drop = ("name", "branch_epochs")
+    assert [{k: v for k, v in c.items() if k not in drop} for c in s32 if c["seed"]] == [
+        {k: v for k, v in c.items() if k not in drop} for c in scrs]
+
     phases = {"smoke": smoke, "sweep": sweep, "pre": pre, "ft": ft, "ft_seeds": fts, "scr": scr,
-              "scr_seeds": scrs}
+              "scr_seeds": scrs, "scr32": s32}
     for ph, cfgs in phases.items():
         _check_models(cfgs)
-        halve = ph in ("pre", "ft_seeds", "scr_seeds")
+        halve = ph in ("pre", "ft_seeds", "scr_seeds", "scr32")
         assert all(c["on_diverge"] == ("halve_lr" if halve else "drop") for c in cfgs), ph
         assert all(set(c) <= fields for c in cfgs), ph
         if ph not in ("ft", "ft_seeds"):  # ft's init_from points into tmp_path, not the project
@@ -244,7 +252,7 @@ def test_make_configs_ft_uses_restarted_pre(mc, tmp_path):
 
 def test_make_configs_planb_propagates(mc, tmp_path):
     _fixtures(tmp_path, plan="B", passes=True)
-    for ph in ("pre", "ft", "ft_seeds", "scr", "scr_seeds"):
+    for ph in ("pre", "ft", "ft_seeds", "scr", "scr_seeds", "scr32"):
         cfgs = _make(mc, tmp_path, ph)
         for c in cfgs:
             m = c["model"]

@@ -1,6 +1,6 @@
 """Write the run configs of one phase: configs/<name>.yaml and the queue queues/<phase>.txt (PLAN §7, §10).
 
-usage: make_configs.py --phase smoke|sweep|sweep_ext|sweep_planb|pre|ft|ft_seeds|scr|scr_seeds
+usage: make_configs.py --phase smoke|sweep|sweep_ext|sweep_planb|pre|ft|ft_seeds|scr|scr_seeds|scr32
                        [--root .] [--results <root>/results] [--overfit-piece ID]
 
 Arms always in the order G8, L4, G20, Lr. Run names (= config stem = runs/<name>/):
@@ -15,8 +15,10 @@ Arms always in the order G8, L4, G20, Lr. Run names (= config stem = runs/<name>
   ft_seeds     ft_<arm>_s1, _s2 (the config in ft_choice.json) and ft_G8s1 (G8's choice on pre_G8s1, seed 0)
   scr          scr_<arm>_lr<f>_do<p>: G20 and L4 with f in {1, 0.5}, p in {0.1, 0.3}; G8 and Lr with f 1, p 0.1
   scr_seeds    scr_L4_s1, _s2, scr_G20_s1, _s2 (the config in scr_choice.json)
+  scr32        scr32_<arm>_s0, _s1, _s2 for L4 and G20: the config in scr_choice.json with a branch at epoch 32
+               added (PLAN §7.5, amendment of 2026-12-22); trained from scratch, the 16-epoch runs stay
 
-``on_diverge`` is halve_lr in pre, ft_seeds and scr_seeds and drop elsewhere. After the sweep, L4 and Lr take
+``on_diverge`` is halve_lr in pre, ft_seeds, scr_seeds and scr32 and drop elsewhere. After the sweep, L4 and Lr take
 core_norm and adapter_init from results/recurrence_check.json (P25). The PRE run of an arm is resolved with
 ``resolve_run`` (P27): FT starts from its final.pt and FT/SCR scale the LR in its config.yaml. P17: GPT arms
 get init_depth = n_layers and looped arms 20; GPT configs carry no looped-only model fields.
@@ -49,12 +51,13 @@ FT_GRID = [(f, p) for f in (0.1, 0.3) for p in (0.0, 0.1)]
 SCR_GRID = {"G8": [(1.0, 0.1)], "L4": [(f, p) for f in (1.0, 0.5) for p in (0.1, 0.3)],
             "G20": [(f, p) for f in (1.0, 0.5) for p in (0.1, 0.3)], "Lr": [(1.0, 0.1)]}
 FT_EPOCHS, SCR_EPOCHS = [1, 2, 4], [2, 4, 8, 16]
+SCR32_EPOCHS = [*SCR_EPOCHS, 32]
 SCR_SUBSET_TOKENS = 2_000_000
 SEEDS = (1, 2)
 SCR_SEED_ARMS = ("L4", "G20")
 POOL_MARGIN = 1.1  # PLAN §10, Fase 1: P-all >= D + held-out + 10 %
 LR_MICRO4 = {"micro_bs": 4, "accum": 16}
-PHASES = ("smoke", "sweep", "sweep_ext", "sweep_planb", "pre", "ft", "ft_seeds", "scr", "scr_seeds")
+PHASES = ("smoke", "sweep", "sweep_ext", "sweep_planb", "pre", "ft", "ft_seeds", "scr", "scr_seeds", "scr32")
 
 
 class Refuse(Exception):
@@ -209,9 +212,9 @@ def _ft(name, arm, inj, lr, dropout, init_from, seed, on_diverge) -> dict:
             "seed": seed, "init_from": init_from, "on_diverge": on_diverge}
 
 
-def _scr(name, arm, inj, lr, dropout, seed, on_diverge) -> dict:
+def _scr(name, arm, inj, lr, dropout, seed, on_diverge, epochs=SCR_EPOCHS) -> dict:
     return {"name": name, "regime": "scr", "model": _model_for(arm, inj, dropout), "lr": round_lr(lr),
-            "warmup_steps": WARMUP["scr"], "branch_epochs": SCR_EPOCHS, "train_set": "pijama", "augment": True,
+            "warmup_steps": WARMUP["scr"], "branch_epochs": list(epochs), "train_set": "pijama", "augment": True,
             "train_subset_tokens": SCR_SUBSET_TOKENS, "seed": seed, "on_diverge": on_diverge}
 
 
@@ -247,6 +250,12 @@ def phase_scr_seeds(root, results) -> list[dict]:
     inj, ch = injection(results), _json(results, "scr_choice.json")
     return [_scr(f"scr_{a}_s{s}", a, inj, ch[a]["lr"], ch[a]["dropout"], s, "halve_lr")
             for a in SCR_SEED_ARMS for s in SEEDS]
+
+
+def phase_scr32(root, results) -> list[dict]:
+    inj, ch = injection(results), _json(results, "scr_choice.json")
+    return [_scr(f"scr32_{a}_s{s}", a, inj, ch[a]["lr"], ch[a]["dropout"], s, "halve_lr", SCR32_EPOCHS)
+            for a in SCR_SEED_ARMS for s in (0, *SEEDS)]
 
 
 def build(phase: str, root: Path, results: Path, overfit_piece: int | None = None) -> list[dict]:

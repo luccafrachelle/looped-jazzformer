@@ -9,7 +9,7 @@ pre   reads the ``phase=final`` rows of val.csv (P20) of runs/pre_{G8,L4,G20,Lr,
       rel_gap = (bpn(r=1) − bpn(r=4)) / bpn(r=4) on Aria-val and ignored = rel_gap < 1 % (PLAN §7.6).
 val   writes results/rstar.json ``{rstar, bpn_by_r, tol, r_cap, run}`` from runs/ft_Lr_s0/eval/val_r*.json.
 final reads the per-piece test evaluations (runs/<run>/eval/<split>[_r<r>].parquet, P21; looped arms at r = 4)
-      and writes results/tables/*.csv, results/figures/*.png, results/h3.json, results/h4.json and
+      and writes results/tables/*.csv, results/figures/*.png, results/h3.json (SCR-32), h3_scr16.json, h4.json and
       results/summary.md: bpn per arm and regime with its decomposition and CIs by group and by piece (PRE: the
       full Aria-test and the subset with heldout_score < 0.08; FT/SCR: PiJAMA-test, its title-disjoint rows and
       JTD), the H0/H1/L4−G20 contrasts with decisions and robustness labels, ρ against the text band, H3, H4 and
@@ -42,7 +42,8 @@ CLAIMS = ("A<B", "A>B")
 MISSING_SEEDS = "no distinguible (faltan semillas)"
 # Seeds every arm must have for a claim (PLAN §8.2: the sign must agree in the 3 seeds). SCR G8/Lr have seed 0 only.
 EXPECTED_SEEDS = {"pre": {a: (0,) for a in ARMS}, "ft": {a: SEEDS for a in ARMS},
-                  "scr": {"G8": (0,), "L4": SEEDS, "G20": SEEDS, "Lr": (0,)}}
+                  "scr": {"G8": (0,), "L4": SEEDS, "G20": SEEDS, "Lr": (0,)},
+                  "scr32": {"L4": SEEDS, "G20": SEEDS}}  # PLAN §7.5, amendment of 2026-12-22: L4 and G20 only
 # Title-disjoint robustness applies to H1–H3 only (PLAN §8.2), not to H0; the PRE-noise override to any FT claim.
 H1_H3 = ("L4-G8", "L4-G20")
 TEST_SPLITS_READ = ("test", "aria_test", "jtd_eval")
@@ -256,11 +257,13 @@ def _sub(df: pd.DataFrame, m: np.ndarray) -> pd.DataFrame:
 
 
 REGIME_SPLITS = {"pre": ("aria_test", "aria_test_lt008"), "ft": ("test", "test_title_disjoint", "jtd_eval"),
-                 "scr": ("test", "test_title_disjoint", "jtd_eval")}
+                 "scr": ("test", "test_title_disjoint", "jtd_eval"),
+                 "scr32": ("test", "test_title_disjoint", "jtd_eval")}
 SUBSET_OF = {"aria_test_lt008": "aria_test", "test_title_disjoint": "test"}
-MAIN_SPLIT = {"pre": "aria_test", "ft": "test", "scr": "test"}
+MAIN_SPLIT = {"pre": "aria_test", "ft": "test", "scr": "test", "scr32": "test"}
 ROBUST = {"pre": ("aria_test_lt008", stats.LABEL_ARIA), "ft": ("test_title_disjoint", stats.LABEL_TITLE),
-          "scr": ("test_title_disjoint", stats.LABEL_TITLE)}
+          "scr": ("test_title_disjoint", stats.LABEL_TITLE),
+          "scr32": ("test_title_disjoint", stats.LABEL_TITLE)}
 
 
 def frames_for(F: Final, regime: str, arm: str, split: str) -> dict[int, pd.DataFrame]:
@@ -318,7 +321,7 @@ def missing_seeds(regime: str, arm: str, fr: dict) -> list[int]:
 def contrasts_table(F: Final) -> pd.DataFrame:
     rows = []
     d_g8 = g8_seed_gap(F)
-    for regime in ("pre", "ft", "scr"):
+    for regime in ("pre", "ft", "scr", "scr32"):
         split = MAIN_SPLIT[regime]
         rsplit, rlabel = ROBUST[regime]
         for name, A, B, hyp in CONTRASTS:
@@ -349,7 +352,7 @@ def contrasts_table(F: Final) -> pd.DataFrame:
                              per_seed=json.dumps(None if per_seed is None else [round(x, 4) for x in per_seed]),
                              decision=dec, missing_seeds=json.dumps(lacking) if lacking else "",
                              subset=rsplit if robust_here else "", subset_est=sub_est, pre_noise=noise, final=final,
-                             descriptive=regime == "scr", caveat=caveat))
+                             descriptive=regime in ("scr", "scr32"), caveat=caveat))
     return pd.DataFrame(rows)
 
 
@@ -373,11 +376,12 @@ def rho_table(F: Final) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def h3(F: Final) -> dict | None:
-    fr = {(reg, a): F.seeds(reg, a, "test") for reg in ("scr", "ft") for a in ("L4", "G20")}
+def h3(F: Final, scr: str = "scr32") -> dict | None:
+    """H3 with the SCR runs of ``scr``: "scr32" decides, "scr" (16 epochs) is reported next to it (PLAN §7.5, §8.2)."""
+    fr = {(reg, a): F.seeds(reg, a, "test") for reg in (scr, "ft") for a in ("L4", "G20")}
     if not all(fr.values()):
         return None
-    ls, gs = _pair(fr[("scr", "L4")], fr[("scr", "G20")])
+    ls, gs = _pair(fr[(scr, "L4")], fr[(scr, "G20")])
     lf, gf = _pair(fr[("ft", "L4")], fr[("ft", "G20")])
     if not np.array_equal(ls["piece_id"].to_numpy(), lf["piece_id"].to_numpy()):
         raise ValueError("SCR and FT were evaluated on different pieces")
@@ -388,7 +392,7 @@ def h3(F: Final) -> dict | None:
     def per_seed(reg):
         a, b = fr[(reg, "L4")], fr[(reg, "G20")]
         return [_bpn(a[s]) - _bpn(b[s]) for s in sorted(set(a) & set(b))]
-    ds, df_ = per_seed("scr"), per_seed("ft")
+    ds, df_ = per_seed(scr), per_seed("ft")
     lacking = {f"{reg}_{arm}": m_ for (reg, arm), f in fr.items() if (m_ := missing_seeds(reg, arm, f))}
     m = F.mask(ls, "test_title_disjoint")
     sub = ((_bpn(_sub(ls, m)) - _bpn(_sub(gs, m))) - (_bpn(_sub(lf, m)) - _bpn(_sub(gf, m)))) if m.any() else np.nan
@@ -442,7 +446,7 @@ def h4(F: Final) -> tuple[dict | None, pd.DataFrame]:
 
 def memorization(F: Final) -> pd.DataFrame:
     rows = []
-    for regime in ("ft", "scr"):
+    for regime in ("ft", "scr", "scr32"):
         for arm in ARMS:
             fr = F.seeds(regime, arm, "test")
             if not fr or F.pj is None:
@@ -486,7 +490,7 @@ def accounting(F: Final) -> pd.DataFrame:
     from jazzloop.model import ModelConfig, build_model
     rs_json = F._json("rstar.json")
     rows = []
-    for regime in ("pre", "ft", "scr"):
+    for regime in ("pre", "ft", "scr", "scr32"):
         for arm in ARMS:
             name = f"pre_{arm}" if regime == "pre" else f"{regime}_{arm}_s0"
             d = resolve_run(name, F.runs)
@@ -585,7 +589,7 @@ def phase_final(F: Final, do_accounting: bool) -> int:
     bpn = bpn_table(F)
     con = contrasts_table(F)
     rho = rho_table(F)
-    h3r = h3(F)
+    h3r, h3_16 = h3(F), h3(F, "scr")
     h4r, curves = h4(F)
     mem = memorization(F)
     d_g8, noise = pre_noise_table(F, con)
@@ -597,6 +601,8 @@ def phase_final(F: Final, do_accounting: bool) -> int:
         t.to_csv(res / "tables" / f"{name}.csv", index=False)
     if h3r is not None:
         _write_json(res / "h3.json", h3r)
+    if h3_16 is not None:
+        _write_json(res / "h3_scr16.json", h3_16)
     if h4r is not None:
         _write_json(res / "h4.json", h4r)
     if len(curves):
@@ -644,17 +650,20 @@ def phase_final(F: Final, do_accounting: bool) -> int:
           "## PRE (Aria-test)\n", bpn_md("pre"), con_md("pre"), rho_md("pre"),
           "## FT (PiJAMA-test, bits promediados entre semillas)\n", bpn_md("ft"), con_md("ft"), rho_md("ft"),
           "## SCR (PiJAMA-test)\n", bpn_md("scr"), con_md("scr"), rho_md("scr"),
+          "## SCR-32 (PiJAMA-test; L4 y G20, enmienda de §7.5)\n", bpn_md("scr32"), con_md("scr32"),
           "## H3 (diferencia en diferencias)\n"]
-    if h3r is None:
-        md.append("_(sin datos)_\n")
-    else:
+
+    def h3_md(h3r, title):
+        if h3r is None:
+            return f"{title}: _(sin datos)_\n"
         signs = {True: "sí", False: "no", None: "—"}[h3r["signs_9"]]
         missing = f" Faltan semillas: {json.dumps(h3r['missing_seeds'])}." if h3r["missing_seeds"] else ""
-        md.append(f"Δ_SCR − Δ_FT = {_fmt(h3r['est'])} [{_fmt(h3r['lo'])}; {_fmt(h3r['hi'])}] "
+        return (f"{title}: Δ_SCR − Δ_FT = {_fmt(h3r['est'])} [{_fmt(h3r['lo'])}; {_fmt(h3r['hi'])}] "
                   f"(Δ_SCR = {_fmt(h3r['delta_scr'])}, Δ_FT = {_fmt(h3r['delta_ft'])}); signo negativo en las "
                   f"9 combinaciones: {signs};{missing} título disjunto: "
                   f"{_fmt(h3r['title_disjoint_est'])}. **H3: {h3r['label']}**"
                   f"{' — ' + h3r['caveat'] if h3r['caveat'] else ''}\n")
+    md += [h3_md(h3r, "Principal, SCR-32"), h3_md(h3_16, "Plan original, SCR a 16 épocas")]
     md.append("## H4 (profundidad elástica, Lr-FT)\n")
     if h4r is None:
         md.append("_(sin datos)_\n")

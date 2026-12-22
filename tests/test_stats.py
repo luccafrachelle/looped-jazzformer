@@ -277,6 +277,7 @@ def _test_run_names():
     names = [f"pre_{a}" for a in ARMS] + ["pre_G8s1"]
     names += [f"ft_{a}_s{s}" for a in ARMS for s in (0, 1, 2)] + ["ft_G8s1"]
     names += [f"scr_{a}_s0" for a in ARMS] + [f"scr_{a}_s{s}" for a in ("G20", "L4") for s in (1, 2)]
+    names += [f"scr32_{a}_s{s}" for a in ("G20", "L4") for s in (0, 1, 2)]
     return names
 
 
@@ -364,8 +365,8 @@ def test_prereg_writes_and_unlocks(repo):
     assert "0,36" in text and "residual" in text
     runs_txt = (results / "test_runs.txt").read_text().split("\n")
     listed = [ln.split()[0] for ln in runs_txt if ln and not ln.startswith("#")]
-    assert len(listed) == 5 + 13 + 8
-    assert "runs/pre_G8s1" in listed and "runs/ft_G8s1" in listed and "runs/scr_L4_s2" in listed
+    assert len(listed) == 5 + 13 + 8 + 6
+    assert "runs/pre_G8s1" in listed and "runs/ft_G8s1" in listed and "runs/scr_L4_s2" in listed and "runs/scr32_G20_s0" in listed
     assert hashlib.sha256(b"pre_G8").hexdigest() in text  # checkpoint hash
     assert pr.main([]) == 1  # once only: prereg.md exists
 
@@ -538,7 +539,7 @@ REC_PRE_OK = {"L4": {"bpn_r1": 3.0, "bpn_r4": 2.9, "rel_gap": 0.03, "ignored": F
 
 
 def _final_setup(tmp_path, monkeypatch, *, g8s1_ft=3.15, rec_pre=REC_PRE_OK, scr_l4_title_shift=False, skip=(),
-                 skip_evals=(), prereg=True):
+                 skip_evals=(), prereg=True, scr32_level=None):
     """Synthetic per-piece test evaluations for aggregate --phase final. ``g8s1_ft``: FT bpn of the G8-s1 lineage
     (3.15 puts the PRE-noise gap at ~0.15, above half of every FT |Δ|); ``scr_l4_title_shift``: SCR L4 gets
     −0.9 bpn on titles seen in train and +0.25 on the rest, so its SCR claims flip sign on the title-disjoint
@@ -566,6 +567,7 @@ def _final_setup(tmp_path, monkeypatch, *, g8s1_ft=3.15, rec_pre=REC_PRE_OK, scr
     jtd_ids, jtd_notes = np.arange(20), rng.integers(100, 400, 20).astype(float)
     level = {"G8": 3.0, "L4": 2.9, "G20": 2.8, "Lr": 2.88}
     scr_level = {"G8": 3.5, "L4": 3.3, "G20": 3.45, "Lr": 3.32}
+    scr32_level = scr32_level or {"L4": 3.2, "G20": 3.35}
 
     def put(run, split, df, r=None):
         if run in skip or (split == "test" and (run, r) in skip_evals):
@@ -604,6 +606,8 @@ def _final_setup(tmp_path, monkeypatch, *, g8s1_ft=3.15, rec_pre=REC_PRE_OK, scr
     for arm in ("G20", "L4"):
         for s in (1, 2):
             put_all(f"scr_{arm}_s{s}", arm, scr_level[arm])
+        for s in (0, 1, 2):
+            put_all(f"scr32_{arm}_s{s}", arm, scr32_level[arm])
     for k, v in {"rstar.json": {"rstar": 6},
                  "recurrence_check.json": {"plan": "original", "passes": True, "recurrence_ignored": False,
                                            "core_norm": "pre", "adapter_init": "identity_e", "arms": {}},
@@ -704,6 +708,26 @@ def test_aggregate_final_title_robustness_and_missing_seeds(tmp_path, monkeypatc
     h4 = json.loads((results / "h4.json").read_text())
     assert h4["passes"] is None and h4["label"] == "no evaluada (faltan semillas)" and h4["missing_seeds"] == {"8": [2]}
     assert "H4: no evaluada (faltan semillas)" in summ
+
+
+def test_aggregate_h3_decided_by_scr32(tmp_path, monkeypatch):
+    """PLAN §7.5 amendment: SCR-32 decides H3 and the 16-epoch reading is reported next to it."""
+    results, _, data, ag = _final_setup(tmp_path, monkeypatch, scr32_level={"L4": 3.6, "G20": 3.2})
+    summ, con = _run_final(results, data, ag)
+    h3, h16 = (json.loads((results / f).read_text()) for f in ("h3.json", "h3_scr16.json"))
+    assert h3["passes"] is False and h3["delta_scr"] == pytest.approx(0.4, abs=0.05)
+    assert h16["passes"] is True and h16["delta_scr"] == pytest.approx(-0.15, abs=0.05)
+    assert "Principal, SCR-32: " in summ and "Plan original, SCR a 16 épocas: " in summ
+    assert "H3: no cumple" in summ and "H3: cumple" in summ
+    assert con.loc[("scr32", "L4-G20"), "descriptive"] and ("scr32", "G20-G8") not in con.index
+
+
+def test_aggregate_h3_waits_for_scr32(tmp_path, monkeypatch):
+    """Without the SCR-32 evaluations H3 has no verdict: the 16-epoch runs never stand in for them."""
+    skip = tuple(f"scr32_{a}_s{s}" for a in ("L4", "G20") for s in (0, 1, 2))
+    results, _, data, ag = _final_setup(tmp_path, monkeypatch, skip=skip)
+    summ, _ = _run_final(results, data, ag)
+    assert not (results / "h3.json").exists() and "Principal, SCR-32: _(sin datos)_" in summ
 
 
 def test_aggregate_final_recurrence_ignored(tmp_path, monkeypatch):
