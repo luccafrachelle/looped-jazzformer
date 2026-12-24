@@ -9,7 +9,7 @@ say() { echo "phase6: $(date '+%F %T') $*"; }
 stop() { say "STOPPED: $*"; touch queues/F6_STOPPED; exit 1; }
 step() { local n=$1; shift
   [ -e "$M/$n" ] && { say "$n: already done"; return; }
-  say "$n: start"; "$@" > "$L/$n.log" 2>&1 || stop "$n (see $L/$n.log)"; touch "$M/$n"; say "$n: ok"; }
+  say "$n: start"; "$@" > "$L/$n.log" 2>&1 </dev/null || stop "$n (see $L/$n.log)"; touch "$M/$n"; say "$n: ok"; }
 
 git diff --quiet HEAD -- results/prereg.md results/prereg.sha256 results/test_runs.txt src scripts configs || stop "uncommitted changes"
 git ls-files --error-unmatch results/prereg.md results/prereg.sha256 >/dev/null 2>&1 || stop "prereg not committed"
