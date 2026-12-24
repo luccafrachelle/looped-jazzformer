@@ -1,0 +1,82 @@
+{
+  "run": "/tmp/claude-1002/-home-lfrachelle/21110223-f54f-40f3-b71a-e78b84d16a47/scratchpad/pre_L4_snap",
+  "ckpt": "final.pt",
+  "arch": "looped",
+  "prompts": "data/prompts/val_prompts.npz",
+  "split": "val",
+  "r": 4,
+  "exit_tau": null,
+  "r_max": null,
+  "samples": 1,
+  "n_new": 1536,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "seed": 0,
+  "max_batch": 32,
+  "device": "cpu",
+  "mean_exit_depth": 4.0,
+  "tokens_per_s": 146.44024953329725,
+  "cache_bytes": 1258291200,
+  "per_sample": [
+    {
+      "mean_exit_depth": 4.0,
+      "tokens_per_s": 146.44024953329725,
+      "cache_bytes": 1258291200,
+      "n_chunks": 1,
+      "seconds": 52.44459787849337
+    }
+  ],
+  "violations": [
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      0
+    ]
+  ],
+  "eos_pos": [
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ]
+  ],
+  "eos_count": [
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ]
+  ],
+  "n_tokens_decoded": 7680,
+  "violation_rate": 0.0005208333333333333
+}

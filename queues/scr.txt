@@ -1,0 +1,10 @@
+configs/scr_G8_lr1_do0.1.yaml
+configs/scr_L4_lr1_do0.1.yaml
+configs/scr_L4_lr1_do0.3.yaml
+configs/scr_L4_lr0.5_do0.1.yaml
+configs/scr_L4_lr0.5_do0.3.yaml
+configs/scr_G20_lr1_do0.1.yaml
+configs/scr_G20_lr1_do0.3.yaml
+configs/scr_G20_lr0.5_do0.1.yaml
+configs/scr_G20_lr0.5_do0.3.yaml
+configs/scr_Lr_lr1_do0.1.yaml

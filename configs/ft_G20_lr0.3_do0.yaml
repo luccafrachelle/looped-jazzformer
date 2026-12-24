@@ -1,0 +1,18 @@
+name: ft_G20_lr0.3_do0
+regime: ft
+model:
+  arch: gpt
+  n_layers: 20
+  init_depth: 20
+  dropout: 0.0
+lr: 0.00024
+warmup_steps: 100
+branch_epochs:
+- 1
+- 2
+- 4
+train_set: pijama
+augment: true
+seed: 0
+init_from: runs/pre_G20/final.pt
+on_diverge: drop

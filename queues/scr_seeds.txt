@@ -1,0 +1,4 @@
+configs/scr_L4_s1.yaml
+configs/scr_L4_s2.yaml
+configs/scr_G20_s1.yaml
+configs/scr_G20_s2.yaml

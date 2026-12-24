@@ -1,0 +1,25 @@
+{
+  "plan": "original",
+  "passes": true,
+  "recurrence_ignored": false,
+  "core_norm": "pre",
+  "adapter_init": "identity_e",
+  "arms": {
+    "L4": {
+      "lr": 0.0004,
+      "bpn_r1": 14.45489496241655,
+      "bpn_r4": 11.279687347772791,
+      "rel_gap": 0.2814978391462874,
+      "wh_we_ratio": 0.22409267723560333,
+      "triggered": false
+    },
+    "Lr": {
+      "lr": 0.0004,
+      "bpn_r1": 11.738414641387665,
+      "bpn_r4": 11.399918385164082,
+      "rel_gap": 0.02969286663175631,
+      "wh_we_ratio": 0.19922174513339996,
+      "triggered": false
+    }
+  }
+}

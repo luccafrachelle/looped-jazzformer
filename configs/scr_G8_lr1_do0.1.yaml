@@ -1,0 +1,19 @@
+name: scr_G8_lr1_do0.1
+regime: scr
+model:
+  arch: gpt
+  n_layers: 8
+  init_depth: 8
+  dropout: 0.1
+lr: 0.0008
+warmup_steps: 200
+branch_epochs:
+- 2
+- 4
+- 8
+- 16
+train_set: pijama
+augment: true
+train_subset_tokens: 2000000
+seed: 0
+on_diverge: drop

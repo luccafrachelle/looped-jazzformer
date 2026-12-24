@@ -1,0 +1,82 @@
+{
+  "run": "runs/smoke_gpt512",
+  "ckpt": "final.pt",
+  "arch": "gpt",
+  "prompts": "data/prompts/val_prompts.npz",
+  "split": "val",
+  "r": null,
+  "exit_tau": null,
+  "r_max": null,
+  "samples": 1,
+  "n_new": 1536,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "seed": 0,
+  "max_batch": 32,
+  "device": "cuda",
+  "mean_exit_depth": null,
+  "tokens_per_s": 2364.890179230511,
+  "cache_bytes": 167772160,
+  "per_sample": [
+    {
+      "mean_exit_depth": null,
+      "tokens_per_s": 2364.890179230511,
+      "cache_bytes": 167772160,
+      "n_chunks": 1,
+      "seconds": 3.2475080946460366
+    }
+  ],
+  "violations": [
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ]
+  ],
+  "eos_pos": [
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ]
+  ],
+  "eos_count": [
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ]
+  ],
+  "n_tokens_decoded": 7680,
+  "violation_rate": 0.0006510416666666666
+}

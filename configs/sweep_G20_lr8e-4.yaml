@@ -1,0 +1,12 @@
+name: sweep_G20_lr8e-4
+regime: sweep
+model:
+  arch: gpt
+  n_layers: 20
+  init_depth: 20
+  dropout: 0.0
+lr: 0.0008
+warmup_steps: 150
+total_tokens: 200000000
+train_set: aria
+on_diverge: drop

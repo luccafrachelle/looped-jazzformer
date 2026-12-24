@@ -1,0 +1,6 @@
+configs/scr32_L4_s0.yaml
+configs/scr32_L4_s1.yaml
+configs/scr32_L4_s2.yaml
+configs/scr32_G20_s0.yaml
+configs/scr32_G20_s1.yaml
+configs/scr32_G20_s2.yaml

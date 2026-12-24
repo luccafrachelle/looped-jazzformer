@@ -1,0 +1,16 @@
+configs/sweep_G8_lr4e-4.yaml
+configs/sweep_G8_lr8e-4.yaml
+configs/sweep_G8_lr1.6e-3.yaml
+configs/sweep_G8_lr3.2e-3.yaml
+configs/sweep_L4_lr1e-4.yaml
+configs/sweep_L4_lr2e-4.yaml
+configs/sweep_L4_lr4e-4.yaml
+configs/sweep_L4_lr8e-4.yaml
+configs/sweep_G20_lr2e-4.yaml
+configs/sweep_G20_lr4e-4.yaml
+configs/sweep_G20_lr8e-4.yaml
+configs/sweep_G20_lr1.6e-3.yaml
+configs/sweep_Lr_lr1e-4.yaml
+configs/sweep_Lr_lr2e-4.yaml
+configs/sweep_Lr_lr4e-4.yaml
+configs/sweep_Lr_lr8e-4.yaml

@@ -1,0 +1,82 @@
+{
+  "run": "runs/pre_Lr",
+  "ckpt": "final.pt",
+  "arch": "looped",
+  "prompts": "data/prompts/val_prompts.npz",
+  "split": "val",
+  "r": 4,
+  "exit_tau": null,
+  "r_max": null,
+  "samples": 1,
+  "n_new": 1536,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "seed": 0,
+  "max_batch": 32,
+  "device": "cpu",
+  "mean_exit_depth": 4.0,
+  "tokens_per_s": 144.9230946651302,
+  "cache_bytes": 1258291200,
+  "per_sample": [
+    {
+      "mean_exit_depth": 4.0,
+      "tokens_per_s": 144.9230946651302,
+      "cache_bytes": 1258291200,
+      "n_chunks": 1,
+      "seconds": 52.99362408556044
+    }
+  ],
+  "violations": [
+    [
+      0
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ]
+  ],
+  "eos_pos": [
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      679
+    ],
+    [
+      1337
+    ]
+  ],
+  "eos_count": [
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ]
+  ],
+  "n_tokens_decoded": 6624,
+  "violation_rate": 0.00030193236714975844
+}
