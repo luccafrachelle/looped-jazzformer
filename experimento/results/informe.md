@@ -1,6 +1,6 @@
 # Un transformer looped para piano jazz: informe final
 
-25 de diciembre de 2026 · código en la rama `impl/jazzloop` · preregistro en [prereg.md](prereg.md) (commit `6a5b8ca`)
+25 de diciembre de 2026 · código en la rama `impl/jazzloop` · preregistro en [prereg.md](prereg.md) (commit `c6f3188`)
 
 ## Resumen
 

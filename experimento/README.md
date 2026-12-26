@@ -18,3 +18,5 @@ No se versionan `data/` (corpus, tokenizador y fragmentos), `runs/` (pesos) ni l
 Las colas y `scripts/setup_env.sh` tienen rutas absolutas de la máquina donde se corrió: hay que cambiarlas para usarlas en otra.
 
 El test se evaluó una sola vez. La capa de datos sólo abre esas particiones si el preregistro coincide con su sha256.
+
+Los documentos anteriores a la publicación citan los identificadores originales de los commits; la equivalencia está en [`COMMITS.md`](COMMITS.md). `PLAN.md` enlaza a `docs/00_conversacion_origen.md`, que no se publica: el enlace queda roto a propósito, porque el preregistro fija el sha256 de `PLAN.md` y corregirlo lo cambiaría.
