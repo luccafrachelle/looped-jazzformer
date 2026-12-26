@@ -1,0 +1,53 @@
+# Looped Jazzformer
+
+Un transformer *looped* (recurrente en profundidad) para piano jazz en MIDI: en lugar de tener más capas, pasa varias veces por las mismas. Lucca Frachelle, diciembre de 2026.
+
+Tiene dos partes:
+
+1. **Entrada de blog** interactiva: [`blog.html`](blog.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
+2. **Experimento**: código, preregistro, configuraciones y resultados en [`experimento/`](experimento/). El informe está en [`experimento/results/informe.md`](experimento/results/informe.md).
+
+## Resultado, en breve
+
+| Modelo | Capas | Parámetros | GFLOP por token | Bits por nota en jazz (test) |
+|---|---|---|---|---|
+| G8 | 8 distintas | 57,2 M | 0,14 | 12,166 |
+| **L4** | 2 + 4 repetidas 4 veces + 2 | 58,3 M | 0,36 | **12,009** |
+| G20 | 20 distintas | 142,1 M | 0,35 | 11,907 |
+
+Menos es mejor. L4 le gana al modelo de igual tamaño y recupera el 61 % de la ventaja del modelo de igual cómputo (50 % antes del ajuste a jazz). Dos hipótesis preregistradas no se cumplieron: que compartir capas ayude más con pocos datos y que el modelo dedique más vueltas al movimiento armónico.
+
+## Estructura
+
+```
+blog.qmd, blog.html            entrada de blog, HTML autocontenido (funciona sin internet)
+widgets/
+  nucleo.html                  librería de figuras: canvas, pasos y controles (la misma del blog de I-JEPA)
+  jazz.html                    las seis figuras de la entrada
+  datos.html                   números y notas de las figuras; lo genera scripts/datos_widgets.py
+audio/                         muestras en MP3 y sus notas
+scripts/
+  datos_widgets.py             arma widgets/datos.html desde experimento/results/
+  muestras.py                  sintetiza audio/ desde las continuaciones generadas
+references.bib, estilo-*, fonts.css, fonts/
+experimento/                   el experimento completo
+```
+
+## Compilar
+
+Requisitos: Quarto ≥ 1.7 y Python ≥ 3.12.
+
+```bash
+python scripts/datos_widgets.py   # sólo si cambian los resultados o las muestras
+quarto render blog.qmd
+```
+
+`scripts/muestras.py` necesita, además, el entorno del experimento, `scipy`, `lameenc` y archivos que no se versionan (ver [`experimento/README.md`](experimento/README.md)).
+
+## Datos y licencias
+
+Los modelos se entrenaron con Aria-MIDI (CC BY-NC-SA 4.0) y PiJAMA (CC BY-NC 4.0). Los datos y los pesos no se distribuyen. Los primeros 8 segundos de cada muestra de audio son una síntesis de transcripciones de PiJAMA; el resto lo generan los modelos. Las tipografías Rubik y Poppins tienen licencia SIL OFL (`fonts/`).
+
+## Historial
+
+El historial de `experimento/` viene del repositorio original, incorporado con `git subtree`. Ahí se puede comprobar que el preregistro se commiteó antes de la evaluación en test.

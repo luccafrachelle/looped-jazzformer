@@ -1,0 +1,240 @@
+<script>
+/* Widgets de la entrada: bucle, tokens, escucha, recupera, vueltas y armonia.
+   Los números salen de window.JAZZ (widgets/datos.html), que genera scripts/datos_widgets.py. */
+(function () {
+  const K = window.OTK, D = window.JAZZ, { C, setupCanvas, text, parrafo, caja, flecha, dot, ease, clamp, alfa } = K;
+  const COL = { G8: C.grey2, L4: C.coralD, G20: C.blue, Lr: C.teal };
+  const num = (x, n) => x.toFixed(n).replace('.', ',').replace('-', '−');
+  const linea = (ctx, x0, y0, x1, y1, color, lw = 1, dash = []) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+  };
+
+  // ============================================================ bucle: 8 capas, 20 capas, y 4 capas repetidas
+  K.register('bucle', root => {
+    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
+    const BW = 36, GAP = 10, BH = 74, Y = 118, x0 = n => (W - (n * BW + (n - 1) * GAP)) / 2;
+    const NUCLEO = ['#ce5553', '#f28482', '#e0a100', '#2a9d8f'], BORDE = '#5b6b8c';
+    const bloque = (x, y, color, s, w = BW) => { caja(ctx, x, y, w, BH, { r: 7, fill: color }); text(ctx, s, x + w / 2, y + BH / 2 + 5, { color: '#fff', size: 14, weight: '600', align: 'center' }); };
+    const TIT = [
+      ['G8 · ocho capas distintas', 'Cada capa tiene sus propios pesos y se usa una sola vez.'],
+      ['G20 · veinte capas distintas', 'Dos veces y media los parámetros y el cómputo de G8.'],
+      ['L4 · cuatro capas que se repiten cuatro veces', 'Dos capas de entrada, un núcleo de cuatro que se aplica en bucle y dos de salida.'],
+      ['L4, desenrollado', 'El recorrido tiene veinte capas, como en G20, pero con los pesos de ocho.']];
+    const costos = i => {
+      const activo = ['G8', 'G20', 'L4', 'L4'][i];
+      [['Parámetros (millones)', 'params', 150, 1], ['Cómputo por token (GFLOP)', 'gflop', 0.38, 2]].forEach(([tit, k, max, dec], c) => {
+        const x = 90 + c * 500, y = 290;
+        text(ctx, tit, x, y, { color: C.navy, size: 14, weight: '600' });
+        ['G8', 'L4', 'G20'].forEach((a, j) => {
+          const yy = y + 16 + j * 34, o = a === activo ? 1 : 0.35, v = D.costo[a][k];
+          text(ctx, a, x, yy + 17, { color: alfa(COL[a], o), size: 14, weight: '700' });
+          caja(ctx, x + 40, yy, 300 * v / max, 24, { r: 4, fill: alfa(COL[a], 0.85 * o) });
+          text(ctx, num(v, dec), x + 48 + 300 * v / max, yy + 17, { color: alfa(C.navy, Math.max(o, 0.6)), size: 14, weight: '600' });
+        });
+      });
+    };
+    const escena = (i, now) => {
+      const u = (now / 6000) % 1;
+      text(ctx, TIT[i][0], W / 2, 34, { color: C.navy, size: 19, weight: '700', align: 'center' });
+      text(ctx, TIT[i][1], W / 2, 60, { color: C.grey2, size: 14.5, align: 'center' });
+      const yp = Y + BH + 18;
+      if (i < 2) {
+        const n = i ? 20 : 8, x = x0(n);
+        for (let k = 0; k < n; k++) bloque(x + k * (BW + GAP), Y, COL[i ? 'G20' : 'G8'], String(k + 1));
+        linea(ctx, x, yp, W - x, yp, C.grid, 2); dot(ctx, x + (W - 2 * x) * u, yp, C.red, 7);
+      } else if (i === 2) {
+        const w = 58, g = 14, x = (W - (8 * w + 7 * g)) / 2, xx = k => x + k * (w + g);
+        for (let k = 0; k < 8; k++) { const nu = k > 1 && k < 6; bloque(xx(k), Y, nu ? NUCLEO[k - 2] : BORDE, nu ? 'ABCD'[k - 2] : ['E1', 'E2', '', '', '', '', 'S1', 'S2'][k], w); }
+        caja(ctx, xx(2) - 7, Y - 8, 4 * w + 3 * g + 14, BH + 16, { r: 12, stroke: C.coralD, lw: 2, dash: [6, 5] });
+        const a = xx(5) + w / 2, b = xx(2) + w / 2, yb = Y + BH + 46;
+        flecha(ctx, [[a, Y + BH + 10], [a, yb], [b, yb], [b, Y + BH + 14]], C.coralD, { lw: 2.5 });
+        // la ficha entra, da cuatro vueltas y sale
+        const s = u * 6, enL = (p, q, t) => p + (q - p) * t; let px, py = Y - 20, v = 0;
+        if (s < 0.7) px = enL(xx(0), xx(2), s / 0.7);
+        else if (s < 5.1) { const q = (s - 0.7) / 1.1, f = q % 1; v = Math.min(4, Math.floor(q) + 1); px = enL(xx(2), xx(5) + w, f); }
+        else px = enL(xx(6), xx(7) + w, (s - 5.1) / 0.9);
+        dot(ctx, px, py, C.red, 7);
+        text(ctx, v ? 'vuelta ' + v + ' de 4' : s < 1 ? 'entrada' : 'salida', (a + b) / 2, yb + 22, { color: C.coralD, size: 14, weight: '600', align: 'center' });
+      } else {
+        const x = x0(20), xx = k => x + k * (BW + GAP);
+        for (let k = 0; k < 20; k++) { const nu = k > 1 && k < 18; bloque(xx(k), Y, nu ? NUCLEO[(k - 2) % 4] : BORDE, nu ? 'ABCD'[(k - 2) % 4] : ['E1', 'E2'][k] || ['S1', 'S2'][k - 18]); }
+        for (let v = 0; v < 4; v++) { const a = xx(2 + 4 * v), b = xx(5 + 4 * v) + BW; linea(ctx, a, Y - 12, b, Y - 12, C.coralD, 2.5); text(ctx, 'vuelta ' + (v + 1), (a + b) / 2, Y - 19, { color: C.coralD, size: 13, weight: '600', align: 'center' }); }
+        linea(ctx, x, yp, W - x, yp, C.grid, 2); dot(ctx, x + (W - 2 * x) * u, yp, C.red, 7);
+      }
+      costos(i);
+    };
+    K.pasos(root, [0, 1, 2, 3], (t, now) => {
+      ctx.clearRect(0, 0, W, H);
+      const i = Math.round(t); ctx.globalAlpha = clamp(1 - 2 * Math.abs(t - i), 0.02, 1); escena(i, now || 0); ctx.globalAlpha = 1;
+    }, { ms: 900 });
+  });
+
+  // ============================================================ tokens: de las notas a la secuencia
+  // comienzo real del primer fragmento de test, en el orden en que lo lee el modelo
+  K.register('tokens', root => {
+    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
+    const NOM = ['do', 'do♯', 're', 're♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'];
+    const nota = p => NOM[p % 12] + ' ' + (Math.floor(p / 12) - 1);
+    const N = [{ p: 57, v: 66, d: 0.38, t: 0 }, { p: 69, v: 66, d: 0.38, t: 0 }, { p: 76, v: 76, d: 0.40, t: 0.38 }, { p: 57, v: 60, d: 0.38, t: 0.48 }];
+    const COLT = { p: C.coralD, v: '#b98500', d: C.teal, t: C.blue }, TOK = []; let previo = 0;
+    N.forEach((n, i) => {
+      if (n.t > previo) TOK.push({ k: 't', i, s: '+' + num(n.t - previo, 2) + ' s' }); previo = n.t;
+      TOK.push({ k: 'p', i, s: nota(n.p) }, { k: 'v', i, s: 'int. ' + n.v }, { k: 'd', i, s: num(n.d, 2) + ' s' });
+    });
+    const EXP = { t: 'Tiempo: cuánto hay que avanzar hasta la próxima nota. Si dos notas suenan juntas, este token no aparece.', p: 'Altura: qué tecla se toca.', v: 'Intensidad: con cuánta fuerza, en la escala MIDI.', d: 'Duración: cuánto queda sonando, con el pedal incluido.' };
+    const X = 90, PW = 940, PY = 30, PH = 190, xt = t => X + PW * t / 0.95, yp = p => PY + PH - 18 - (p - 55) * 7;
+    K.pasos(root, TOK.map((_, i) => i), t => {
+      const m = Math.round(t), T = TOK[m];
+      ctx.clearRect(0, 0, W, H);
+      caja(ctx, X, PY, PW, PH, { r: 6, fill: '#fafafc', stroke: C.grid, lw: 1 });
+      for (let s = 0; s <= 0.9; s += 0.1) { linea(ctx, xt(s), PY, xt(s), PY + PH, C.grid, 1); text(ctx, num(s, 1) + ' s', xt(s), PY + PH + 18, { color: C.grey2, size: 12.5, align: 'center' }); }
+      N.forEach((n, i) => {
+        const hechos = TOK.slice(0, m + 1).filter(q => q.i === i).map(q => q.k); if (!hechos.includes('p')) return;
+        const w = hechos.includes('d') ? xt(n.t + n.d) - xt(n.t) : 14, o = hechos.includes('v') ? 0.25 + n.v / 127 : 0.25;
+        caja(ctx, xt(n.t), yp(n.p) - 10, w, 20, { r: 4, fill: alfa(C.blue, o), stroke: i === T.i ? COLT[T.k] : C.blue, lw: i === T.i ? 2.5 : 1 });
+        text(ctx, nota(n.p), xt(n.t) - 6, yp(n.p) + 5, { color: C.navy, size: 12.5, weight: '600', align: 'right' });
+      });
+      if (T.k === 't') { const a = N[T.i - 1].t, b = N[T.i].t; flecha(ctx, [[xt(a), PY + PH - 6], [xt(b), PY + PH - 6]], COLT.t, { lw: 3 }); }
+      const w = 66, g = 6, x1 = (W - TOK.length * w - (TOK.length - 1) * g) / 2;
+      TOK.forEach((q, i) => {
+        const x = x1 + i * (w + g), on = i <= m;
+        caja(ctx, x, 272, w, 44, { r: 8, fill: on ? alfa(COLT[q.k], i === m ? 1 : 0.16) : '#fff', stroke: on ? COLT[q.k] : C.grid, lw: 1.5 });
+        text(ctx, on ? q.s : '?', x + w / 2, 299, { color: !on ? C.grey : i === m ? '#fff' : COLT[q.k], size: 13, weight: '600', align: 'center' });
+      });
+      caja(ctx, X, 342, PW, 58, { r: 10, fill: C.light });
+      text(ctx, EXP[T.k], X + 18, 376, { color: C.navy, size: 15 });
+    }, { ms: 700, max: 600 });
+  });
+
+  // ============================================================ escucha: rollo de piano sincronizado con el audio
+  K.register('escucha', root => {
+    const { ctx, W, H } = setupCanvas(root.querySelector('canvas')), cv = root.querySelector('canvas');
+    let f = '0', m = 'L4', falla = false; const PRE = 8, LEN = 48, X = 46, PW = W - X - 16, PY = 48, PH = H - PY - 34;
+    const id = () => 'p00' + f + '_' + m, aud = () => root.querySelector('audio[data-id="' + id() + '"]');
+    const xt = t => X + PW * t / LEN, yp = p => PY + PH - (p - 21) / 87 * PH;
+    const fin = () => { const n = D.notas[id()]; return Math.min(LEN, n[n.length - 1][0] + 2.5); };
+    const b = K.bar(root);
+    const btn = K.iconButton(b, K.ICON_PLAY, 'Reproducir', () => { const a = aud(); if (a.paused) { if (a.ended) a.currentTime = 0; toca(a); } else a.pause(); });
+    const toca = a => { falla = false; const p = a.play(); if (p) p.catch(e => { if (e.name !== 'AbortError') falla = true; }); };
+    const cambia = g => {                       // cambiar de modelo no corta la reproducción: sigue en el mismo segundo
+      const a = aud(), sonando = !a.paused, t = a.currentTime, frag = f; a.pause(); g(); const c = aud();
+      c.currentTime = frag === f ? Math.min(t, fin() - 0.1) : 0; if (sonando) toca(c);
+    };
+    K.opciones(b, [['0', 'Fragmento 1'], ['1', 'Fragmento 2'], ['2', 'Fragmento 3'], ['3', 'Fragmento 4']], f, v => cambia(() => { f = v; }));
+    K.opciones(b, [['G8', 'G8 · 8 capas'], ['L4', 'L4 · en bucle'], ['G20', 'G20 · 20 capas']], m, v => cambia(() => { m = v; }));
+    const r = K.readout(b);
+    cv.style.cursor = 'pointer';
+    cv.addEventListener('click', ev => { const q = cv.getBoundingClientRect(), t = ((ev.clientX - q.left) / q.width * W - X) / PW * LEN; aud().currentTime = clamp(t, 0, fin() - 0.1); });
+    K.frame(root, () => {
+      const a = aud(), t = a.currentTime; let icono = a.paused ? 'Reproducir' : 'Pausar';
+      if (btn.title !== icono) { btn.innerHTML = a.paused ? K.ICON_PLAY : K.ICON_PAUSE; btn.title = icono; btn.setAttribute('aria-label', icono); }
+      ctx.clearRect(0, 0, W, H);
+      caja(ctx, X, PY, PW, PH, { r: 6, fill: '#fafafc' }); caja(ctx, X, PY, xt(PRE) - X, PH, { r: 6, fill: '#eef0f5' });
+      for (let p = 24; p <= 108; p += 12) { linea(ctx, X, yp(p), X + PW, yp(p), C.grid); text(ctx, 'do ' + (p / 12 - 1), X - 6, yp(p) + 4, { color: C.grey2, size: 12, align: 'right' }); }
+      for (let s = 0; s <= 48; s += 8) text(ctx, s + ' s', clamp(xt(s), X + 8, W - 22), H - 12, { color: C.grey2, size: 12.5, align: 'center' });
+      text(ctx, 'pianista', X + (xt(PRE) - X) / 2, 34, { color: C.grey2, size: 14.5, weight: '600', align: 'center' });
+      text(ctx, 'continuación de ' + m, xt(PRE) + 12, 34, { color: COL[m], size: 14.5, weight: '700' });
+      for (const [on, d, p, v] of D.notas[id()]) {
+        const suena = t > 0 && t >= on && t < on + d, c = on < PRE ? C.grey2 : COL[m];
+        caja(ctx, xt(on), yp(p) - 2.5, Math.max(2.5, Math.min(xt(on + d), X + PW) - xt(on)), suena ? 7 : 5, { r: 2, fill: suena ? C.red : alfa(c, 0.3 + 0.7 * v / 127) });
+      }
+      linea(ctx, xt(PRE), PY - 6, xt(PRE), PY + PH, C.navy, 1.5, [5, 4]);
+      linea(ctx, xt(t), PY, xt(t), PY + PH, C.red, 2);
+      r.textContent = falla ? 'El navegador no pudo reproducir el audio' : num(Math.min(t, fin()), 0) + ' s de ' + num(fin(), 0) + ' s';
+    });
+    root.querySelectorAll('audio').forEach(a => a.addEventListener('play', () => document.querySelectorAll('audio').forEach(o => { if (o !== a) o.pause(); })));
+    window.addEventListener('pagehide', () => root.querySelectorAll('audio').forEach(a => a.pause()));
+  });
+
+  // ============================================================ recupera: dónde queda L4 entre G8 y G20
+  K.register('recupera', root => {
+    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
+    const X = 270, PW = 560, NOM = { pre: ['Preentrenamiento', 'piano de todos los géneros'], ft: ['Ajuste a jazz', 'desde el preentrenamiento'], scr: ['Sólo jazz, desde cero', 'descriptivo'] };
+    let u = 0; const x = v => X + PW * v;
+    root._entrar = () => { u = 0; };
+    K.frame(root, (now, dt) => {
+      u = Math.min(1, u + dt / 1400); const e = ease(u);
+      ctx.clearRect(0, 0, W, H);
+      caja(ctx, x(0.36), 62, PW * 0.17, 288, { r: 6, fill: alfa(C.teal, 0.12) });
+      text(ctx, 'referencia en texto', x(0.445), 368, { color: C.teal, size: 13, weight: '600', align: 'center' });
+      text(ctx, 'G8 (0 %)', x(0), 40, { color: COL.G8, size: 15, weight: '700', align: 'center' });
+      text(ctx, 'G20 (100 %)', x(1), 40, { color: COL.G20, size: 15, weight: '700', align: 'center' });
+      text(ctx, 'bits por nota', 1060, 40, { color: C.grey2, size: 13, align: 'right' });
+      D.rec.forEach((q, i) => {
+        const y = 118 + i * 90, op = q.id === 'scr' ? 0.6 : 1, r = q.rho * e;
+        text(ctx, NOM[q.id][0], 24, y - 2, { color: C.navy, size: 15, weight: '600' }); text(ctx, NOM[q.id][1], 24, y + 18, { color: C.grey2, size: 13 });
+        linea(ctx, x(0), y, x(1), y, C.grid, 6); linea(ctx, x(0), y, x(r), y, alfa(COL.L4, op), 6);
+        dot(ctx, x(0), y, COL.G8, 8); dot(ctx, x(1), y, COL.G20, 8);
+        if (u === 1) { linea(ctx, x(q.lo), y - 13, x(q.lo), y + 13, C.navy, 2); linea(ctx, x(q.hi), y - 13, x(q.hi), y + 13, C.navy, 2); linea(ctx, x(q.lo), y, x(q.hi), y, C.navy, 2); }
+        dot(ctx, x(r), y, alfa(COL.L4, op), 10);
+        text(ctx, 'L4: ' + num(r * 100, 0) + ' %', x(r), y - 21, { color: COL.L4, size: 16, weight: '700', align: 'center' });
+        ['G8', 'L4', 'G20'].forEach((a, j) => text(ctx, a + '  ' + num(q.bpn[a], 2), 1060, y - 18 + j * 20, { color: COL[a], size: 13.5, weight: '600', align: 'right' }));
+      });
+      caja(ctx, 24, 384, W - 48, 36, { r: 9, fill: C.light });
+      text(ctx, 'Las marcas negras son el intervalo del 95 %. Menos bits por nota es mejor.', W / 2, 407, { color: C.navy, size: 14, align: 'center' });
+    });
+  });
+
+  // ============================================================ vueltas: bits por nota según la cantidad de vueltas
+  K.register('vueltas', root => {
+    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
+    const R = D.Lr.map(q => q[0]), X = 80, PW = 770, PY = 30, PH = 330, mapa = o => Object.fromEntries(o), Lr = mapa(D.Lr), L4 = mapa(D.L4);
+    const RANGO = { Lr: [11.85, 12.42, 0.1], ambos: [11.8, 14.2, 0.5] }; let modo = 'Lr', lo = RANGO.Lr[0], hi = RANGO.Lr[1], sel = 4, o = 0;
+    const ft = D.rec.find(q => q.id === 'ft').bpn, xr = r => X + 30 + (PW - 60) * R.indexOf(r) / (R.length - 1), y = v => PY + PH - PH * (v - lo) / (hi - lo);
+    const b = K.bar(root);
+    K.opciones(b, [['Lr', 'Sólo Lr'], ['ambos', 'Lr y L4']], modo, v => { modo = v; });
+    K.choice(b, 'Vueltas', R, sel, String, v => { sel = v; });
+    const curva = (d, c) => { ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); d.forEach(([r, v], i) => ctx[i ? 'lineTo' : 'moveTo'](xr(r), y(v))); ctx.stroke(); d.forEach(([r, v]) => dot(ctx, xr(r), y(v), c, r === sel ? 9 : 5)); };
+    K.frame(root, (now, dt) => {
+      const k = 1 - Math.exp(-dt / 140), M = RANGO[modo]; lo += (M[0] - lo) * k; hi += (M[1] - hi) * k; o += ((modo === 'ambos') - o) * k;
+      ctx.clearRect(0, 0, W, H);
+      for (let v = Math.ceil(M[0] / M[2] - 1e-6) * M[2]; v <= M[1]; v += M[2]) { const yy = y(v); if (yy < PY - 4 || yy > PY + PH + 4) continue; linea(ctx, X, yy, X + PW, yy, C.grid); text(ctx, num(v, 1), X - 8, yy + 4, { color: C.grey2, size: 13, align: 'right' }); }
+      R.forEach(r => text(ctx, String(r), xr(r), PY + PH + 22, { color: r === sel ? C.navy : C.grey2, size: 14, weight: r === sel ? '700' : '400', align: 'center' }));
+      text(ctx, 'vueltas del núcleo al evaluar', X + PW / 2, H - 16, { color: C.navy, size: 14, weight: '600', align: 'center' });
+      text(ctx, 'bits por nota', X - 56, 18, { color: C.grey2, size: 13 });
+      linea(ctx, xr(sel), PY, xr(sel), PY + PH, C.grey, 1, [4, 4]);
+      ['G8', 'G20'].forEach(a => { linea(ctx, X, y(ft[a]), X + PW, y(ft[a]), COL[a], 1.8, [8, 5]); text(ctx, a, X + PW - 4, y(ft[a]) + (a === 'G20' ? 17 : -7), { color: COL[a], size: 13.5, weight: '700', align: 'right' }); });
+      if (o > 0.02) { ctx.globalAlpha = o; curva(D.L4, COL.L4); ctx.globalAlpha = 1; }
+      curva(D.Lr, COL.Lr);
+      const xx = 880; caja(ctx, xx, PY, 200, o > 0.5 ? 200 : 104, { r: 10, fill: C.light });
+      text(ctx, 'Lr · vueltas al azar', xx + 16, PY + 30, { color: COL.Lr, size: 14, weight: '700' });
+      text(ctx, num(Lr[sel], 3), xx + 16, PY + 62, { color: C.navy, size: 23, weight: '700' });
+      text(ctx, 'con ' + sel + (sel === 1 ? ' vuelta' : ' vueltas'), xx + 16, PY + 86, { color: C.grey2, size: 13 });
+      if (o > 0.5) { text(ctx, 'L4 · siempre 4', xx + 16, PY + 128, { color: COL.L4, size: 14, weight: '700' }); text(ctx, L4[sel] ? num(L4[sel], 3) : 'no medido', xx + 16, PY + 160, { color: C.navy, size: L4[sel] ? 23 : 16, weight: '700' }); }
+    });
+  });
+
+  // ============================================================ armonia: en qué gasta las vueltas y la prueba de H5
+  K.register('armonia', root => {
+    const { ctx, W, H } = setupCanvas(root.querySelector('canvas')), h = D.h5; let u = 0;
+    root._entrar = () => { u = 0; };
+    K.frame(root, (now, dt) => {
+      u = Math.min(1, u + dt / 900); const e = ease(u);
+      ctx.clearRect(0, 0, W, H);
+      text(ctx, 'Vueltas promedio según qué predice', 24, 34, { color: C.navy, size: 16, weight: '700' });
+      [['pitch', 'altura'], ['time', 'tiempo'], ['dur', 'duración'], ['vel', 'intensidad']].forEach(([k, s], i) => {
+        const y = 66 + i * 62, w = 290 * h.vueltas[k] / 5 * e;
+        text(ctx, s, 112, y + 23, { color: C.navy, size: 14.5, align: 'right' }); caja(ctx, 122, y, w, 34, { r: 5, fill: alfa(C.teal, 0.85) });
+        text(ctx, num(h.vueltas[k], 1), 130 + w, y + 23, { color: C.navy, size: 15, weight: '700' });
+      });
+      linea(ctx, 502, 20, 502, 320, C.grid, 1.5);
+      text(ctx, 'Efecto del movimiento armónico', 536, 34, { color: C.navy, size: 16, weight: '700' });
+      const X = 560, PW = 480, x = v => X + PW * v / 0.06, y0 = 262;
+      caja(ctx, x(0.05), 62, x(0.06) - x(0.05), y0 - 62, { r: 4, fill: alfa(C.teal, 0.14) });
+      linea(ctx, x(h.umbral), 62, x(h.umbral), y0, C.teal, 2, [6, 4]);
+      text(ctx, 'mínimo fijado antes', x(h.umbral) - 8, 80, { color: C.teal, size: 13, weight: '600', align: 'right' });
+      linea(ctx, X, y0, X + PW, y0, C.grey, 1.5);
+      for (let v = 0; v <= 0.0601; v += 0.01) text(ctx, num(v, 2), x(v), y0 + 20, { color: C.grey2, size: 12.5, align: 'center' });
+      text(ctx, 'coeficiente estandarizado', X + PW / 2, y0 + 42, { color: C.grey2, size: 13, align: 'center' });
+      h.coef.forEach((c, i) => {
+        const y = 118 + i * 46;
+        if (!i) linea(ctx, x(h.ic[0]) , y, x(h.ic[1]), y, C.coralD, 3);
+        dot(ctx, x(c * e), y, C.coralD, 8); text(ctx, 'semilla ' + (i + 1), x(0.0345), y + 5, { color: C.grey2, size: 13 });
+      });
+      caja(ctx, 24, 340, W - 48, 70, { r: 10, fill: C.light });
+      text(ctx, 'Diferencia de vueltas entre notas con mucho y con poco movimiento armónico (semilla 1)', 42, 365, { color: C.navy, size: 14.5, weight: '600' });
+      text(ctx, 'en bruto: +' + num(h.bruto, 2) + '     ·     comparando notas igual de inciertas: ' + num(h.igual, 2), 42, 392, { color: C.navy, size: 15 });
+    });
+  });
+})();
+</script>
