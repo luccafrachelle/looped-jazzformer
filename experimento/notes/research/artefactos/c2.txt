@@ -1,0 +1,17 @@
+N=8 mode=abs win=0.035 vote=True
+  POS same recording (H vs K): median 0.283 p1 0.018 p5 0.073 p10 0.115
+  NEG hardest per file, excluding same-artist-same-title/same-url/same-acoustid: median 0.0050 p99 0.044 p99.9 0.197 max 0.233
+  NEG hardest per file, any other recording: p99 0.142 max 0.611
+   thr 0.03: missed positives 46/2777 (1.7%); files with a clean negative >= thr 45/2777 (1.62%)
+   thr 0.05: missed positives 76/2777 (2.7%); files with a clean negative >= thr 24/2777 (0.86%)
+   thr 0.08: missed positives 160/2777 (5.8%); files with a clean negative >= thr 14/2777 (0.50%)
+   thr 0.10: missed positives 222/2777 (8.0%); files with a clean negative >= thr 12/2777 (0.43%)
+   thr 0.15: missed positives 449/2777 (16.2%); files with a clean negative >= thr 6/2777 (0.22%)
+   thr 0.20: missed positives 763/2777 (27.5%); files with a clean negative >= thr 2/2777 (0.07%)
+     clean-neg 0.233 [Chick Corea | Plays | Improvisation on Scarlatti - L] <-> [Chick Corea | Plays | Scarlatti -  Sonata in D minor]
+     clean-neg 0.194 [Abdullah Ibrahim | Solotude | District 6] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.163 [Abdullah Ibrahim | Solotude | District 6 (Reprise)] <-> [Abdullah Ibrahim | Dream Time | Capetown District Six]
+     clean-neg 0.153 [Ray Bryant | Somewhere in France | When I Look Into Your Eyes] <-> [Ray Bryant | Inimitable (Live) | When I Look in Your Eyes]
+     clean-neg 0.146 [Dick Hyman | In Concert at the Old Mill Inn | Ocean Langour] <-> [Dick Hyman | Century Of Jazz Piano 5cd+dvd | Ocean Languor]
+     clean-neg 0.125 [Duke Jordan | In Copenhagen | They Way You Look Tonight] <-> [Duke Jordan | One For The Library | The Way You Look Tonight]
+     clean-neg 0.116 [Duke Jordan | One For The Library | Jor-Du] <-> [Duke Jordan | In Copenhagen | Tea For TwoStar Dust]

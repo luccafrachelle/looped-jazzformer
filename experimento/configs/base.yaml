@@ -1,0 +1,48 @@
+# Defaults of RunConfig (src/jazzloop/config.py). Run configs (written by make_configs.py) are merged over
+# this file; `model` is merged key by key. Required in every run config: regime, model.arch, lr, warmup_steps,
+# and total_tokens (smoke, sweep, pre) or branch_epochs (ft, scr).
+model:
+  d: 768
+  n_heads: 12
+  d_ff: 2048
+  vocab: 676
+  ctx: 2048
+  n_layers: 8
+  prelude: 2
+  core: 4
+  coda: 2
+  r_mode: fixed
+  r_fixed: 4
+  r_mean: 4.0
+  r_sigma: 0.5
+  r_cap: 12
+  bptt_max: 8
+  dropout: 0.0
+  rope_theta: 10000.0
+  init_depth: 20
+  adapter_init: identity_e
+  core_norm: pre
+decay_frac: 0.2
+weight_decay: 0.1
+clip: 1.0
+betas: [0.9, 0.95]
+branch_frac: 0.2
+branch_tol: 0.002
+micro_bs: 8
+accum: 8
+seq_len: 2048
+data_seed: 1234
+model_seed: 0
+seed: 0
+train_set: aria
+eval_every_steps: 500
+slow_eval_every: 4
+ckpt_every: 1000
+compile: true
+keep_decay_start: false
+final_dtype: bf16
+augment: false
+on_diverge: drop
+data_dir: data/corpus
+tokenizer: data/tokenizer/tsd10ms.json
+data_workers: 8

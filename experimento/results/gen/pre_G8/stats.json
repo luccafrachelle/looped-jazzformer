@@ -1,0 +1,82 @@
+{
+  "run": "runs/pre_G8",
+  "ckpt": "final.pt",
+  "arch": "gpt",
+  "prompts": "data/prompts/val_prompts.npz",
+  "split": "val",
+  "r": null,
+  "exit_tau": null,
+  "r_max": null,
+  "samples": 1,
+  "n_new": 1536,
+  "temperature": 1.0,
+  "top_p": 0.95,
+  "seed": 0,
+  "max_batch": 32,
+  "device": "cpu",
+  "mean_exit_depth": null,
+  "tokens_per_s": 362.0905393453788,
+  "cache_bytes": 503316480,
+  "per_sample": [
+    {
+      "mean_exit_depth": null,
+      "tokens_per_s": 362.0905393453788,
+      "cache_bytes": 503316480,
+      "n_chunks": 1,
+      "seconds": 21.21016476675868
+    }
+  ],
+  "violations": [
+    [
+      1
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      1
+    ],
+    [
+      1
+    ]
+  ],
+  "eos_pos": [
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ],
+    [
+      null
+    ]
+  ],
+  "eos_count": [
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ],
+    [
+      0
+    ]
+  ],
+  "n_tokens_decoded": 7680,
+  "violation_rate": 0.000390625
+}

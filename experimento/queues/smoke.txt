@@ -1,0 +1,2 @@
+configs/smoke_gpt512.yaml
+configs/smoke_Lr_overfit.yaml

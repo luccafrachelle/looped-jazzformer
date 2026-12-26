@@ -1,0 +1,9 @@
+{
+ "n_files": 874,
+ "n_rt_fail": 0,
+ "rt_fail": [],
+ "n_notes": 1673406,
+ "onset_err_mean_ms": 0.0,
+ "onset_err_p95_ms": 0.0,
+ "ok": true
+}

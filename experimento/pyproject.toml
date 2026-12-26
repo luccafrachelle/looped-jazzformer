@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "jazzloop"
+version = "0.1.0"
+description = "Looped transformer for jazz piano"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["gpu: requires a CUDA GPU", "data: requires real downloaded data"]
+# torch.jit.script_method DeprecationWarning emitted on torch import
+filterwarnings = ["ignore::DeprecationWarning:torch.*"]

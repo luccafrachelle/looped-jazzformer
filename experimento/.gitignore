@@ -1,0 +1,14 @@
+.superpowers/
+__pycache__/
+.venv/
+data/
+runs/
+results/audio/
+tools/pyinclude/
+tools/fluidsynth-env/
+*.egg-info/
+queues/*.log
+queues/*.ALERT_DISK
+.cache/
+queues/*.ALERT_ENV
+queues/*.ALERT

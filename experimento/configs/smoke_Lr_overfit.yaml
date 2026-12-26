@@ -1,0 +1,25 @@
+name: smoke_Lr_overfit
+regime: smoke
+model:
+  arch: looped
+  prelude: 2
+  core: 4
+  coda: 2
+  r_mode: pln
+  r_mean: 4.0
+  r_sigma: 0.5
+  r_cap: 12
+  bptt_max: 8
+  init_depth: 20
+  core_norm: pre
+  adapter_init: identity_e
+  dropout: 0.0
+lr: 0.0005
+warmup_steps: 150
+total_tokens: 39321600
+train_set: pijama
+piece_ids:
+- 0
+augment: false
+val_sets: []
+on_diverge: drop

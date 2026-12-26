@@ -1,0 +1,318 @@
+{
+  "seed": 0,
+  "tau_star": 0.003836547954162356,
+  "mode": "confirmatory",
+  "hcdf_valid": true,
+  "recurrence_ok": true,
+  "g20_tokens": "runs/ft_G20_s0/eval/test_tokens.parquet",
+  "coverage": 1.0,
+  "analysis_choices": {
+    "sample": "Pitch-token rows (predicted token x_{t+1} is a Pitch) of PiJAMA-test, Lr-FT seed 0, teacher forcing up to r_max = 16; e_t = min{i >= 2 : KL(p_i || p_{i-1}) < tau*}, else 16; tau* from PiJAMA-val (mean e_t = 4)",
+    "attribution": "position t's statistics belong to the predicted token x_{t+1} (row abs_index = t + 1)",
+    "missing": "rows with any missing regressor (e.g. no G20 per-token bits) are dropped; coverage = kept / Pitch rows is reported",
+    "standardization": "z(e) and the continuous covariates are z-scored over the kept Pitch rows before the piece fixed effects are absorbed (within-piece demeaning)",
+    "regressors": "z: hcdf, g20_bits, log_freq, pos, density_2s, polyphony, register; unscaled: post_silence, first_in_group, n_in_group; decile dummies of entropy and surprise at r_max (deciles within token type, so over Pitch rows here); piece fixed effects",
+    "hcdf": "HCDF (50 ms frames, chroma velocity-weighted, sigma 200 ms) of the stored notes quantized to 10 ms; value = the single 50 ms frame containing the note onset",
+    "onset_groups": "30 ms tolerance: a group starts at a note more than 3 ticks after the group's first onset",
+    "first_in_group": "the note is the group's first in (onset, pitch) order: earliest onset, lowest pitch on ties",
+    "n_in_group": "number of notes in the note's onset group",
+    "post_silence": "the note's onset-group IOI (from the previous group's first onset) >= the piece's 95th percentile of group IOIs; the first group counts as 0",
+    "polyphony": "notes sounding at the onset time t (onset <= t < onset + dur), the note itself included",
+    "density_2s": "onsets within +-1 s of t, divided by 2 s",
+    "register": "mean pitch of the onsets within +-1 s of t",
+    "log_freq": "log add-one relative frequency of the token in PiJAMA-train",
+    "cluster_se": "CR1 clustered by album: G/(G-1)*(N-1)/(N-K), K = non-absorbed regressors (piece FE are nested in albums and not counted); CI with t(G-1) as reference",
+    "p_wcb": "wild cluster bootstrap-t, null imposed (restricted fit without hcdf), Rademacher weights per album, n_wcb = 9999, seed 0, two-sided: mean(|t*| >= |t|)",
+    "placebo": "99 circular shifts of each piece's HCDF series, uniform integer frame shift in [ceil(5 s / 50 ms), T - ceil(5 s / 50 ms)] (pieces too short: uniform nonzero shift), seed 0; p_perm = (1 + #(coef_placebo >= coef_real)) / 100",
+    "decision": "passes iff HCDF validation passed, coef_hcdf >= 0.05, p_wcb < 0.05 and p_perm <= 0.05; Lr ignoring recurrence -> no interpretable"
+  },
+  "run": "runs/ft_Lr_s0",
+  "fit": {
+    "coef_hcdf": 0.026417188257872454,
+    "se_cr1": 0.0030700354240031664,
+    "t_cr1": 8.604848025963758,
+    "p_cr1": 3.2135947517442916e-09,
+    "ci_lo_cr1": 0.02011799588822727,
+    "ci_hi_cr1": 0.03271638062751764,
+    "p_wcb": 0.0,
+    "n_wcb": 9999,
+    "n": 738843,
+    "n_clusters": 28,
+    "n_pieces": 269,
+    "n_pitch_rows": 738843,
+    "coverage": 1.0,
+    "coefs": {
+      "g20_bits": 0.0009368263820286327,
+      "log_freq": -0.009589845152691318,
+      "pos": 0.06610991065856764,
+      "density_2s": 0.041870252477810996,
+      "polyphony": 0.03212591865743859,
+      "register": -0.01645632922297613,
+      "post_silence": -0.19378594777259184,
+      "first_in_group": 0.13592753609121377,
+      "n_in_group": -0.03554772446735136
+    },
+    "se_coefs": {
+      "g20_bits": 0.0029039742812937445,
+      "log_freq": 0.007669829081390803,
+      "pos": 0.006045417415728391,
+      "density_2s": 0.01107892330062639,
+      "polyphony": 0.01197795656166907,
+      "register": 0.006068676324752332,
+      "post_silence": 0.01244258699414388,
+      "first_in_group": 0.008224513364179462,
+      "n_in_group": 0.002294217142696489
+    }
+  },
+  "placebo": {
+    "coef_real": 0.02641718825787286,
+    "coefs": [
+      -0.002190408140388563,
+      0.00508955756349336,
+      -0.0016368784125677148,
+      -0.003020793635334241,
+      0.001366265958244862,
+      -0.0020350114542746845,
+      -0.003583896540706824,
+      -0.00042251655524689203,
+      -0.0019636074953844167,
+      -0.002990545718498998,
+      0.001112991753472535,
+      -0.0013173978000255362,
+      0.0004345737331627008,
+      -0.0033843767141038543,
+      -0.00115213982561468,
+      -0.0018277708316739904,
+      0.0010199382804063487,
+      -0.002747404752841614,
+      -0.0034767454624238144,
+      0.001805473090920077,
+      -0.0017199502522360207,
+      -0.004164032615097465,
+      0.0015673411482429581,
+      -0.0008301252081059726,
+      -0.0017531587688747916,
+      -0.002549500614180096,
+      0.004223301666313097,
+      0.0005567248788077491,
+      0.000364186273569758,
+      -0.003851431648548295,
+      0.0007417132282199311,
+      0.0008966793084709687,
+      0.00022517320709063813,
+      0.0013704424138176064,
+      -0.002732430031757185,
+      0.0019726062070402595,
+      0.0031745388164009245,
+      0.0016152610349591835,
+      0.0005925238771036922,
+      -0.0010910739514963124,
+      0.0008885970437369133,
+      -0.0020751125209744676,
+      -0.0016681901686457332,
+      0.0011174612189823157,
+      -0.00036879222182365943,
+      0.0007917716469869222,
+      -0.0008983474750266705,
+      -0.003407107977899855,
+      -0.001591241886016375,
+      0.00442163917068842,
+      0.0030003744285029272,
+      -0.001996108324998323,
+      -0.0017157511081314944,
+      -0.0008169840431715917,
+      -0.0016373935774589073,
+      0.00176280264848407,
+      0.0008663005179327118,
+      -0.004480183318897434,
+      -0.0025601702388923613,
+      -0.00040212537740820585,
+      -0.0020510573672939095,
+      -0.0015326903273197657,
+      0.0014240204086467614,
+      -0.0016971606980198943,
+      0.0007748274263459737,
+      -0.0027592044304023886,
+      0.0013249226310137838,
+      -0.002099112590137563,
+      -0.0034815172160731827,
+      -0.002468391600606593,
+      -0.0010252173928071528,
+      -0.004036596787620055,
+      0.0009179854755112802,
+      -0.0032246306989831205,
+      -0.00549620043600899,
+      0.00019135308689772172,
+      -0.002015467093895713,
+      -0.006009355409209695,
+      -0.0023833491770955013,
+      -0.004236572519548982,
+      0.0022576853618213096,
+      0.0005837175437925987,
+      -0.0037656786891471015,
+      -0.000794056842234083,
+      0.002266030243618044,
+      -0.0009451689076539491,
+      0.0005110828735154243,
+      0.0011451134916953857,
+      -0.004349425598648281,
+      -0.001274181695379298,
+      -0.0012660063597053628,
+      -0.0012302899298907613,
+      -0.0013269075913881936,
+      0.00741858998178491,
+      -0.001668552971105094,
+      -0.0018292220666726296,
+      0.00035928464442520295,
+      -0.0015060182509907061,
+      0.0006036687592615622
+    ],
+    "p_perm": 0.01,
+    "n": 99,
+    "min_shift_s": 5.0,
+    "seed": 0
+  },
+  "depth": {
+    "tau_star": 0.003836547954162356,
+    "mean_depth": 4.005374714087749,
+    "by_type": {
+      "dur": 3.9894375395043333,
+      "pitch": 4.527409747402357,
+      "special": 4.323420074349443,
+      "time": 4.364185856649053,
+      "vel": 3.2398073745031084
+    },
+    "huginn": {
+      "5e-4": {
+        "mean_depth": 5.827198488900134,
+        "by_type": {
+          "dur": 5.826710140043284,
+          "pitch": 6.5416157424513734,
+          "special": 5.966542750929368,
+          "time": 6.284074780075125,
+          "vel": 4.782982311533032
+        }
+      },
+      "1e-3": {
+        "mean_depth": 5.1605169177168895,
+        "by_type": {
+          "dur": 5.158669703847773,
+          "pitch": 5.805667780570432,
+          "special": 5.338289962825279,
+          "time": 5.58620418465825,
+          "vel": 4.209455865454501
+        }
+      }
+    },
+    "convergence": {
+      "mean_depth": 3.5342109548923895,
+      "by_type": {
+        "dur": 3.516495385352504,
+        "pitch": 4.154081448968184,
+        "special": 3.650557620817844,
+        "time": 4.000801429090378,
+        "vel": 2.5947555840686047
+      }
+    }
+  },
+  "decision": {
+    "passes": false,
+    "failing": [
+      "coef < 0.05"
+    ],
+    "label": "confirmatory: fails",
+    "mode": "confirmatory"
+  },
+  "matched_gap": {
+    "gap": -0.0343702610394809,
+    "raw_gap": 0.15189996173411213,
+    "n_peak": 105821,
+    "n_off": 633022,
+    "n_strata": 20
+  },
+  "secondary": {
+    "post_silence": {
+      "gap": -0.3339843773563272,
+      "n_flag": 58050,
+      "n_rest": 680793,
+      "n_strata": 10,
+      "raw": -0.1786932121197724
+    },
+    "time_tokens": {
+      "gap": -0.3630403757646397,
+      "n_flag": 534046,
+      "n_rest": 738843,
+      "n_strata": 10,
+      "raw": -0.16322389075330435
+    },
+    "chord_done": {
+      "gap": -0.1708182410970207,
+      "n_flag": 382988,
+      "n_rest": 355586,
+      "n_strata": 10,
+      "raw": 0.02377179890430714
+    },
+    "chord_tone": {
+      "gap": -0.0667346904035033,
+      "n_flag": 527801,
+      "n_rest": 211042,
+      "n_strata": 10,
+      "raw": -0.1410543405822029
+    },
+    "guide_tones": {
+      "gap": 0.0011866199185690946,
+      "n_flag": 234720,
+      "n_rest": 293081,
+      "n_strata": 10,
+      "raw": 0.010038456257478678
+    },
+    "convergence": {
+      "mean_e_by_type": {
+        "dur": 3.9894375395043333,
+        "pitch": 4.527409747402357,
+        "special": 4.323420074349443,
+        "time": 4.364185856649053,
+        "vel": 3.2398073745031084
+      },
+      "matched_gap_c": {
+        "gap": -0.08688735487294698,
+        "raw_gap": 0.16163884923287508,
+        "n_peak": 105821,
+        "n_off": 633022,
+        "n_strata": 20
+      },
+      "mean_c_by_type": {
+        "dur": 3.516495385352504,
+        "pitch": 4.154081448968184,
+        "special": 3.650557620817844,
+        "time": 4.000801429090378,
+        "vel": 2.5947555840686047
+      },
+      "corr_e_c": 0.5873649690212407
+    }
+  },
+  "robustness": {
+    "1": {
+      "run": "runs/ft_Lr_s1",
+      "coef_hcdf": 0.028031919519535223,
+      "p_wcb": 0.0,
+      "p_perm": 0.01,
+      "same_sign": true,
+      "passes": false,
+      "failing": [
+        "coef < 0.05"
+      ]
+    },
+    "2": {
+      "run": "runs/ft_Lr_s2",
+      "coef_hcdf": 0.02728291631826174,
+      "p_wcb": 0.0,
+      "p_perm": 0.01,
+      "same_sign": true,
+      "passes": false,
+      "failing": [
+        "coef < 0.05"
+      ]
+    }
+  }
+}

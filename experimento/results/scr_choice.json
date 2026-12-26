@@ -1,0 +1,34 @@
+{
+  "G8": {
+    "run": "scr_G8_lr1_do0.1",
+    "lr": 0.0008,
+    "dropout": 0.1,
+    "branch_epoch": 16,
+    "val_bpn": 12.682559789476397,
+    "tokens_seen": 402653184
+  },
+  "L4": {
+    "run": "scr_L4_lr1_do0.1",
+    "lr": 0.0004,
+    "dropout": 0.1,
+    "branch_epoch": 16,
+    "val_bpn": 12.59616300800472,
+    "tokens_seen": 402653184
+  },
+  "G20": {
+    "run": "scr_G20_lr1_do0.3",
+    "lr": 0.0008,
+    "dropout": 0.3,
+    "branch_epoch": 16,
+    "val_bpn": 12.464887545034145,
+    "tokens_seen": 402653184
+  },
+  "Lr": {
+    "run": "scr_Lr_lr1_do0.1",
+    "lr": 0.0004,
+    "dropout": 0.1,
+    "branch_epoch": 16,
+    "val_bpn": 12.626254155259351,
+    "tokens_seen": 402653184
+  }
+}

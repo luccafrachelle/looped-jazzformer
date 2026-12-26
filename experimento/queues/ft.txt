@@ -1,0 +1,16 @@
+configs/ft_G8_lr0.1_do0.yaml
+configs/ft_G8_lr0.1_do0.1.yaml
+configs/ft_G8_lr0.3_do0.yaml
+configs/ft_G8_lr0.3_do0.1.yaml
+configs/ft_L4_lr0.1_do0.yaml
+configs/ft_L4_lr0.1_do0.1.yaml
+configs/ft_L4_lr0.3_do0.yaml
+configs/ft_L4_lr0.3_do0.1.yaml
+configs/ft_G20_lr0.1_do0.yaml
+configs/ft_G20_lr0.1_do0.1.yaml
+configs/ft_G20_lr0.3_do0.yaml
+configs/ft_G20_lr0.3_do0.1.yaml
+configs/ft_Lr_lr0.1_do0.yaml
+configs/ft_Lr_lr0.1_do0.1.yaml
+configs/ft_Lr_lr0.3_do0.yaml
+configs/ft_Lr_lr0.3_do0.1.yaml

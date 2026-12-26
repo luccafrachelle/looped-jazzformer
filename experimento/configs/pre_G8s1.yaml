@@ -1,0 +1,15 @@
+name: pre_G8s1
+regime: pre
+model:
+  arch: gpt
+  n_layers: 8
+  init_depth: 8
+  dropout: 0.0
+lr: 0.0008
+warmup_steps: 1000
+total_tokens: 2000000000
+train_set: aria
+model_seed: 1
+final_dtype: fp32
+keep_decay_start: true
+on_diverge: halve_lr

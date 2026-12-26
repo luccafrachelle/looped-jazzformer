@@ -1,0 +1,26 @@
+name: scr_L4_lr0.5_do0.1
+regime: scr
+model:
+  arch: looped
+  prelude: 2
+  core: 4
+  coda: 2
+  r_mode: fixed
+  r_fixed: 4
+  bptt_max: 8
+  init_depth: 20
+  core_norm: pre
+  adapter_init: identity_e
+  dropout: 0.1
+lr: 0.0002
+warmup_steps: 200
+branch_epochs:
+- 2
+- 4
+- 8
+- 16
+train_set: pijama
+augment: true
+train_subset_tokens: 2000000
+seed: 0
+on_diverge: drop
