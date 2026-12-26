@@ -1,0 +1,6 @@
+# Quarto / sistema
+.quarto/
+*_files/
+.DS_Store
+node_modules/
+__pycache__/
