@@ -79,6 +79,8 @@ Cada modelo recibe el comienzo de un fragmento de una grabación que no vio al e
 
 G8 y G20 son transformers comunes, de 8 y 20 capas. L4 es el que repite: tiene casi los mismos parámetros que G8 y hace casi el mismo cómputo que G20. Las métricas automáticas de la música generada no los separan (sección 8), así que lo que sigue se apoya en otra medida: cuánto le sorprende a cada modelo la música real.
 
+También se puede probar con otros comienzos: [esta demo](https://huggingface.co/spaces/frachee/looped-jazzformer) corre L4 y G8 en el navegador, sin instalar nada. La primera vez descarga unos 60 MB por modelo.
+
 ## Repetir capas en lugar de agregarlas {#sec-bucle}
 
 En un transformer común cada capa tiene sus propios pesos y se usa una sola vez. En uno *looped*, o recurrente en profundidad, un bloque de capas se aplica varias veces sobre su propia salida. La idea se estudió sobre todo en modelos de lenguaje, donde interesa porque permite gastar más cómputo sin agrandar el modelo [@geiping2025huginn; @saunshi2025looped].
@@ -229,4 +231,4 @@ Lo que seguiría es repetir el preentrenamiento de L4 y G20 con otra semilla, po
 
 <p class="pie"><strong>Declaración de uso de IA.</strong> Usé un asistente de IA (Claude, de Anthropic) para diseñar y programar el experimento, analizar los resultados, hacer las figuras y redactar este texto. Yo propuse la idea y guié el proceso.</p>
 
-<p class="pie">El código, el preregistro y los resultados completos están en la carpeta <code>experimento/</code> del repositorio. Aria-MIDI y PiJAMA tienen licencias no comerciales; los datos y los pesos de los modelos no se distribuyen.</p>
+<p class="pie">El código, el preregistro y los resultados completos están en la carpeta <code>experimento/</code> del <a href="https://github.com/luccafrachelle/looped-jazzformer">repositorio</a>. Los pesos de los tres modelos están en <a href="https://huggingface.co/frachee/looped-jazzformer">Hugging Face</a>, con licencia CC BY-NC-SA 4.0 porque Aria-MIDI y PiJAMA, los datos de entrenamiento, tienen licencias no comerciales. Los datos no se distribuyen.</p>

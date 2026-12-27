@@ -2,10 +2,12 @@
 
 Un transformer *looped* (recurrente en profundidad) para piano jazz en MIDI: en lugar de tener más capas, pasa varias veces por las mismas. Lucca Frachelle, diciembre de 2026.
 
-Tiene dos partes:
+Tiene cuatro partes:
 
 1. **Entrada de blog** interactiva: [luccafrachelle.github.io/looped-jazzformer](https://luccafrachelle.github.io/looped-jazzformer/). Es el archivo [`index.html`](index.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
 2. **Experimento**: código, preregistro, configuraciones y resultados en [`experimento/`](experimento/). El informe está en [`experimento/results/informe.md`](experimento/results/informe.md).
+3. **Demo** en el navegador, con L4 y G8: [Hugging Face Space](https://huggingface.co/spaces/frachee/looped-jazzformer).
+4. **Pesos** de los tres modelos: [Hugging Face](https://huggingface.co/frachee/looped-jazzformer).
 
 ## Resultado, en breve
 
@@ -46,7 +48,7 @@ quarto render blog.qmd
 
 ## Datos y licencias
 
-Los modelos se entrenaron con Aria-MIDI (CC BY-NC-SA 4.0) y PiJAMA (CC BY-NC 4.0). Los datos y los pesos no se distribuyen. Los primeros 8 segundos de cada muestra de audio son una síntesis de transcripciones de PiJAMA; el resto lo generan los modelos. Las tipografías Rubik y Poppins tienen licencia SIL OFL (`fonts/`).
+Los modelos se entrenaron con Aria-MIDI (CC BY-NC-SA 4.0) y PiJAMA (CC BY-NC 4.0). Los datos no se distribuyen. Los pesos están en [Hugging Face](https://huggingface.co/frachee/looped-jazzformer) con licencia CC BY-NC-SA 4.0, sólo para uso no comercial. Los primeros 8 segundos de cada muestra de audio son una síntesis de transcripciones de PiJAMA; el resto lo generan los modelos. Las tipografías Rubik y Poppins tienen licencia SIL OFL (`fonts/`).
 
 ## Historial
 

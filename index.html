@@ -2289,6 +2289,7 @@ La forma habitual de mejorar un transformer es agregarle capas. Otra es quedarse
 <p class="credito">Los comienzos provienen de transcripciones de PiJAMA (CC BY-NC): 1, Andy LaVerne, <em>Oblivion</em>; 2, Tete Montoliu, <em>It Never Entered My Mind</em>; 3, Joanne Brackeen, <em>The Most Beautiful Girl in the World</em>; 4, Ellis Marsalis, <em>When First We Met</em>.</p>
 </div>
 <p>G8 y G20 son transformers comunes, de 8 y 20 capas. L4 es el que repite: tiene casi los mismos parámetros que G8 y hace casi el mismo cómputo que G20. Las métricas automáticas de la música generada no los separan (sección 8), así que lo que sigue se apoya en otra medida: cuánto le sorprende a cada modelo la música real.</p>
+<p>También se puede probar con otros comienzos: <a href="https://huggingface.co/spaces/frachee/looped-jazzformer">esta demo</a> corre L4 y G8 en el navegador, sin instalar nada. La primera vez descarga unos 60 MB por modelo.</p>
 </section>
 <section id="sec-bucle" class="level2 page-columns page-full" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="sec-bucle"><span class="header-section-number">2</span> Repetir capas en lugar de agregarlas</h2>
@@ -2430,7 +2431,7 @@ Schwethelm, Kristian, Daniel Rueckert, y Georgios Kaissis. 2026. <span>«How Muc
 <strong>Declaración de uso de IA.</strong> Usé un asistente de IA (Claude, de Anthropic) para diseñar y programar el experimento, analizar los resultados, hacer las figuras y redactar este texto. Yo propuse la idea y guié el proceso.
 </p>
 <p class="pie">
-El código, el preregistro y los resultados completos están en la carpeta <code>experimento/</code> del repositorio. Aria-MIDI y PiJAMA tienen licencias no comerciales; los datos y los pesos de los modelos no se distribuyen.
+El código, el preregistro y los resultados completos están en la carpeta <code>experimento/</code> del <a href="https://github.com/luccafrachelle/looped-jazzformer">repositorio</a>. Los pesos de los tres modelos están en <a href="https://huggingface.co/frachee/looped-jazzformer">Hugging Face</a>, con licencia CC BY-NC-SA 4.0 porque Aria-MIDI y PiJAMA, los datos de entrenamiento, tienen licencias no comerciales. Los datos no se distribuyen.
 </p>
 </section>
 
