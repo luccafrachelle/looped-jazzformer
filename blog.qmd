@@ -7,7 +7,7 @@ csl: estilo-citas.csl
 link-citations: true
 format:
   html:
-    output-file: blog.html
+    output-file: index.html
     theme: [cosmo, estilo-documento.scss]
     css: fonts.css
     include-after-body:

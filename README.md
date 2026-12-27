@@ -4,7 +4,7 @@ Un transformer *looped* (recurrente en profundidad) para piano jazz en MIDI: en 
 
 Tiene dos partes:
 
-1. **Entrada de blog** interactiva: [`blog.html`](blog.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
+1. **Entrada de blog** interactiva: [luccafrachelle.github.io/looped-jazzformer](https://luccafrachelle.github.io/looped-jazzformer/). Es el archivo [`index.html`](index.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
 2. **Experimento**: código, preregistro, configuraciones y resultados en [`experimento/`](experimento/). El informe está en [`experimento/results/informe.md`](experimento/results/informe.md).
 
 ## Resultado, en breve
@@ -20,7 +20,7 @@ Menos es mejor. L4 le gana al modelo de igual tamaño y recupera el 61 % de la v
 ## Estructura
 
 ```
-blog.qmd, blog.html            entrada de blog, HTML autocontenido (funciona sin internet)
+blog.qmd, index.html           entrada de blog, HTML autocontenido (funciona sin internet)
 widgets/
   nucleo.html                  librería de figuras: canvas, pasos y controles (la misma del blog de I-JEPA)
   jazz.html                    las seis figuras de la entrada
