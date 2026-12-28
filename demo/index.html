@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Looped Jazzformer: tocá algo y que el modelo siga</title>
+<meta name="description" content="Un modelo chico que continúa piano jazz dentro de tu navegador. Elegí un comienzo o tocalo vos, y escuchá cómo sigue.">
+<link rel="canonical" href="https://luccafrachelle.github.io/looped-jazzformer/demo/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_UY">
+<meta property="og:site_name" content="Looped Jazzformer">
+<meta property="og:title" content="Looped Jazzformer: tocá algo y que el modelo siga">
+<meta property="og:description" content="Un modelo chico que continúa piano jazz dentro de tu navegador. Elegí un comienzo o tocalo vos.">
+<meta property="og:url" content="https://luccafrachelle.github.io/looped-jazzformer/demo/">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2316213e'/%3E%3Cpath d='M16 5a11 11 0 0 1 11 11' fill='none' stroke='%23f28482' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ce5553'/%3E%3Ccircle cx='16' cy='16' r='1.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preload" href="fuentes/Rubik-300_900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fuentes/Poppins-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilo.css">
+<link rel="modulepreload" href="escena.js">
+<link rel="modulepreload" href="sesion.js">
+<link rel="modulepreload" href="musica.js">
+<link rel="modulepreload" href="teclado-audio.js">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main class="tapa" id="tapa">
+  <h1 class="titulo"><span class="solo-lector">Looped Jazzformer</span><span aria-hidden="true"><span class="renglon"><span class="letra">L</span><span class="letra">o</span><span class="letra">o</span><span class="letra">p</span><span class="letra">e</span><span class="letra">d</span></span><span class="renglon"><span class="letra">J</span><span class="letra">a</span><span class="letra">z</span><span class="letra">z</span><span class="letra">f</span><span class="letra">o</span><span class="letra">r</span><span class="letra">m</span><span class="letra">e</span><span class="letra">r</span></span></span></h1>
+
+  <div class="escena" id="escena">
+    <canvas id="disco" role="img" aria-label="Un disco donde cada nota es un arco: el ángulo es el tiempo y el radio, la altura."></canvas>
+    <noscript><div class="disco-fijo"></div></noscript>
+  </div>
+
+  <!-- El mismo título en blanco, recortado con la forma del disco: cambia de color al pasarle por encima. -->
+  <div class="titulo titulo-claro" aria-hidden="true"><span class="renglon"><span class="letra">L</span><span class="letra">o</span><span class="letra">o</span><span class="letra">p</span><span class="letra">e</span><span class="letra">d</span></span><span class="renglon"><span class="letra">J</span><span class="letra">a</span><span class="letra">z</span><span class="letra">z</span><span class="letra">f</span><span class="letra">o</span><span class="letra">r</span><span class="letra">m</span><span class="letra">e</span><span class="letra">r</span></span></div>
+
+  <div class="controles">
+    <p class="bajada">Un modelo chico que sigue lo que empieza un piano. Elegí un comienzo o tocalo vos. Corre en tu navegador y lo que uses no sale de tu computadora.</p>
+
+    <fieldset class="pistas" id="pistas" disabled>
+      <legend class="solo-lector">Comienzo</legend>
+      <div class="pista"><label><input type="radio" name="comienzo" value="ii–V–I en do, medio tiempo" autocomplete="off" checked><span class="nombre">ii–V–I en do, medio tiempo</span></label></div>
+      <div class="pista"><label><input type="radio" name="comienzo" value="Blues en fa" autocomplete="off"><span class="nombre">Blues en fa</span></label></div>
+      <div class="pista"><label><input type="radio" name="comienzo" value="Balada en re menor" autocomplete="off"><span class="nombre">Balada en re menor</span></label></div>
+      <div class="pista"><label><input type="radio" name="comienzo" value="Desde cero" autocomplete="off"><span class="nombre">Desde cero</span></label></div>
+      <div class="pista"><label><input type="radio" name="comienzo" value="midi" autocomplete="off"><span class="nombre"><span id="nombre-midi">Un MIDI tuyo</span></span></label><button type="button" class="enlace" id="elegir-midi" hidden>Elegir archivo</button></div>
+      <div class="pista"><label><input type="radio" name="comienzo" value="tocar" autocomplete="off"><span class="nombre">Tocalo vos</span></label></div>
+      <input type="file" id="archivo" accept=".mid,.midi,audio/midi" aria-label="Archivo MIDI" hidden>
+    </fieldset>
+
+    <div class="mesa">
+      <fieldset class="modelos" id="modelos" disabled>
+        <legend class="solo-lector">Modelo</legend>
+        <label><input type="radio" name="modelo" value="L4" autocomplete="off" checked><span class="modelo"><b>L4</b><span>4 capas repetidas 4 veces</span></span></label>
+        <label><input type="radio" name="modelo" value="G8" autocomplete="off"><span class="modelo"><b>G8</b><span>8 capas distintas, más rápido</span></span></label>
+      </fieldset>
+
+      <details class="opciones" id="opciones">
+        <summary>Más opciones</summary>
+        <fieldset class="perillas" id="perillas" disabled>
+          <legend class="solo-lector">Más opciones</legend>
+          <div><label for="notas">Notas nuevas, unas <output id="notas-v" for="notas">130</output></label><input type="range" id="notas" min="40" max="400" step="10" value="130" autocomplete="off"></div>
+          <div><label for="temperatura">Temperatura <output id="temperatura-v" for="temperatura">1</output></label><input type="range" id="temperatura" min="0.7" max="1.2" step="0.05" value="1" autocomplete="off"></div>
+          <div><label for="top-p">Top-p <output id="top-p-v" for="top-p">0,95</output></label><input type="range" id="top-p" min="0.8" max="1" step="0.01" value="0.95" autocomplete="off"></div>
+          <div><label for="semilla">Semilla</label><input type="number" id="semilla" min="0" max="999999" step="1" value="1" inputmode="numeric" autocomplete="off"></div>
+        </fieldset>
+      </details>
+
+      <div class="mando" id="mando">
+        <p class="estado" id="estado" aria-hidden="true">La primera vez baja unos 60&nbsp;MB por modelo.</p>
+        <p class="solo-lector" id="aviso" role="status"></p>
+        <noscript><p class="estado mal">Para usar esto hace falta JavaScript. Activalo y recargá la página, o <a href="../">leé el informe</a>.</p></noscript>
+        <div class="pila">
+          <div class="cara activa" id="cara-inicio">
+            <button type="button" class="principal" id="ir" aria-describedby="peso" disabled>Que siga</button>
+            <button type="button" class="segundo" id="otra-inicio" hidden>Otra versión</button>
+            <span class="solo-lector" id="peso">La primera vez baja unos 60 MB por modelo.</span>
+          </div>
+          <div class="cara" id="cara-curso">
+            <button type="button" class="principal parar" id="parar">Parar</button>
+            <progress id="avance" max="1" aria-label="Avance"></progress>
+          </div>
+          <div class="cara" id="cara-listo">
+            <button type="button" class="principal" id="suena"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M4 2l14 8-14 8z"/><path class="i-pausa" d="M4 2h4v16H4zM12 2h4v16h-4z"/></svg><span id="suena-texto">Escuchar</span></button>
+            <div class="posicion"><input type="range" id="posicion" min="0" max="1" step="0.1" value="0" aria-label="Posición en la pieza" autocomplete="off"><span class="reloj" id="reloj" aria-hidden="true">0:00</span></div>
+            <div class="despues"><button type="button" class="segundo" id="otra">Otra versión</button><a class="segundo" id="bajar-mid" download="jazzformer.mid"><span><span class="largo">Descargar </span>MIDI</span></a><a class="segundo" id="bajar-wav" download="jazzformer.wav"><span><span class="largo">Descargar </span>WAV</span></a></div>
+          </div>
+        </div>
+      </div>
+
+      <section class="toca" id="toca" aria-label="Teclado para tocar un comienzo" hidden>
+        <p class="toca-estado" id="toca-estado">Tocá algo. Graba desde la primera nota.</p>
+        <div class="teclas" id="teclas" role="group" aria-label="Teclas de piano"></div>
+        <div class="toca-pie"><button type="button" class="principal" id="toca-listo">Listo</button><button type="button" class="segundo" id="toca-borrar">Borrar</button><button type="button" class="segundo" id="toca-salir">Salir <kbd>Esc</kbd></button></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<section class="notas" aria-labelledby="que-se-ve">
+  <h2 class="solo-lector" id="que-se-ve">Qué se ve en el disco</h2>
+  <p>Una vuelta del disco es la pieza entera. Cada arco es una nota, con las graves cerca del centro y las agudas cerca del borde. Lo gris es el comienzo y lo coral lo inventó el modelo.</p>
+  <p>La etiqueta del centro es el modelo. L4 entra por dos capas, pasa cuatro veces por las mismas cuatro y sale por otras dos. G8 recorre ocho distintas una sola vez.</p>
+  <p>Eso va en cámara lenta. El modelo real hace más de cien fichas por segundo, y cada nota lleva unas cuatro.</p>
+  <ul class="enlaces">
+    <li><a href="../">Leer el informe</a></li>
+    <li><a href="https://github.com/luccafrachelle/looped-jazzformer">Código</a></li>
+    <li><a href="https://huggingface.co/frachee/looped-jazzformer">Modelos</a></li>
+  </ul>
+</section>
+
+<footer class="pie">
+  <p>El sonido es un sintetizador simple, no un piano real. Los comienzos incluidos se escribieron para esta demo. En el navegador los pesos están en 8 bits; en una prueba con 5 piezas de validación predijeron igual de bien que los originales.</p>
+  <p>Entrenado con <a href="https://arxiv.org/abs/2504.15071">Aria-MIDI</a> y <a href="https://doi.org/10.5334/tismir.162">PiJAMA</a>. El modelo puede repetir fragmentos de esos datos. Uso no comercial, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es">CC BY-NC-SA 4.0</a>. Las tipografías son Rubik y Poppins (SIL OFL). Lucca Frachelle, 2026.</p>
+</footer>
+</body>
+</html>
