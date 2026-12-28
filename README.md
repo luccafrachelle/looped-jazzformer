@@ -6,7 +6,7 @@ Tiene cuatro partes:
 
 1. **Entrada de blog** interactiva: [luccafrachelle.github.io/looped-jazzformer](https://luccafrachelle.github.io/looped-jazzformer/). Es el archivo [`index.html`](index.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
 2. **Experimento**: código, preregistro, configuraciones y resultados en [`experimento/`](experimento/). El informe está en [`experimento/results/informe.md`](experimento/results/informe.md).
-3. **Demo** en el navegador, con L4 y G8: [Hugging Face Space](https://huggingface.co/spaces/frachee/looped-jazzformer).
+3. **Demo** en el navegador, con L4 y G8, dentro de la entrada y también [en Hugging Face](https://huggingface.co/spaces/frachee/looped-jazzformer).
 4. **Pesos** de los tres modelos: [Hugging Face](https://huggingface.co/frachee/looped-jazzformer).
 
 ## Resultado, en breve
@@ -25,6 +25,8 @@ Menos es mejor. L4 le gana al modelo de igual tamaño y recupera el 61 % de la v
 blog.qmd, index.html           entrada de blog, HTML autocontenido (funciona sin internet)
 widgets/
   nucleo.html                  librería de figuras: canvas, pasos y controles (la misma del blog de I-JEPA)
+  anim.html                    base SVG + GSAP para las animaciones (también del blog de I-JEPA)
+  vendor/gsap.min.js           GSAP 3.13.0, licencia estándar de GreenSock
   jazz.html                    las seis figuras de la entrada
   datos.html                   números y notas de las figuras; lo genera scripts/datos_widgets.py
 audio/                         muestras en MP3 y sus notas

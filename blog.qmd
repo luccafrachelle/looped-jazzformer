@@ -12,6 +12,7 @@ format:
     css: fonts.css
     include-after-body:
       - widgets/nucleo.html
+      - widgets/anim.html
       - widgets/datos.html
       - widgets/jazz.html
     html-math-method: mathml
@@ -30,34 +31,35 @@ format:
   <div class="cover-aside">
     <p class="eyebrow">Experimento interactivo</p>
     <p class="name">Lucca<br>Frachelle</p>
-    <p class="details">Un modelo de piano jazz que reutiliza las mismas capas en lugar de sumar más, comparado con modelos de igual tamaño y de igual cómputo.<br><br>Diciembre de 2026</p>
+    <p class="details">Un modelo de piano jazz que pasa cuatro veces por las mismas capas, contra uno que pesa lo mismo y otro que trabaja lo mismo.<br><br>Diciembre de 2026</p>
   </div>
 </div>
 ```
 
-<p class="lead">La forma habitual de mejorar un transformer es agregarle capas. Otra es quedarse con pocas y pasar varias veces por ellas: el modelo es más profundo sin tener más parámetros. En este texto cuento qué pasó cuando probé esa idea con piano jazz. Funciona a medias: el modelo que repite recupera entre la mitad y tres quintos de la ventaja de uno mucho más grande. Otras dos cosas que esperaba encontrar no aparecieron. Las figuras son interactivas y se puede escuchar lo que toca cada modelo.</p>
+<p class="lead">Si querés que un transformer ande mejor, lo normal es ponerle más capas. También podés dejarle pocas y hacerlo pasar varias veces por las mismas, que casi no suma parámetros. Quería saber si eso servía para piano jazz, así que entrené uno. Sirve a medias: le gana al modelo de su mismo tamaño y se queda más o menos a mitad de camino de uno mucho más grande. Otras dos cosas que esperaba encontrar no aparecieron, y también las cuento.</p>
 
 ```{=html}
 <div class="acciones">
-  <a href="#sec-escuchar">1 · Escuchar</a>
-  <a href="#sec-bucle">2 · Repetir capas</a>
-  <a href="#sec-tokens">3 · De notas a tokens</a>
-  <a href="#sec-diseno">4 · El experimento</a>
-  <a href="#sec-recupera">5 · Cuánto recupera</a>
-  <a href="#sec-vueltas">6 · Cuántas vueltas</a>
+  <a href="#sec-escuchar">1 · Escuchalo</a>
+  <a href="#sec-demo">Probalo vos</a>
+  <a href="#sec-bucle">2 · Las vueltas</a>
+  <a href="#sec-tokens">3 · Cómo lee música</a>
+  <a href="#sec-diseno">4 · Qué quería saber</a>
+  <a href="#sec-recupera">5 · ¿Sirve repetir?</a>
+  <a href="#sec-vueltas">6 · ¿Y con más vueltas?</a>
   <a href="#sec-armonia">7 · ¿Piensa la armonía?</a>
-  <a href="#sec-resto">8 · Lo demás</a>
-  <a href="#sec-limites">9 · Límites</a>
+  <a href="#sec-resto">8 · Otras pruebas</a>
+  <a href="#sec-limites">9 · Lo que falta</a>
 </div>
 ```
 
-## Primero, escuchar {#sec-escuchar}
+## Primero escuchalo {#sec-escuchar}
 
-Cada modelo recibe el comienzo de un fragmento de una grabación que no vio al entrenar y lo sigue por su cuenta. En la figura, lo gris es lo que tocó el pianista y lo que está en color lo inventó el modelo.
+Le di a cada modelo ocho segundos de una grabación que no había visto nunca y lo dejé seguir solo. Lo gris lo tocó el pianista. Lo de color se lo inventó el modelo.
 
 ::: {.column-page-right}
 ```{=html}
-<div class="ot-widget" data-widget="escucha" data-alt="Rollo de piano con las notas de cada muestra: los primeros ocho segundos son del pianista y el resto lo genera el modelo elegido; botones para elegir fragmento y modelo, y para reproducir el audio">
+<div class="ot-widget" data-widget="escucha" data-alt="Teclado y rollo de piano con las notas de cada muestra: los primeros ocho segundos son del pianista y el resto lo genera el modelo elegido; botones para elegir fragmento y modelo, y para reproducir el audio">
   <canvas width="1100" height="400"></canvas>
   <audio preload="none" data-id="p000_G8" src="audio/p000_G8.mp3"></audio>
   <audio preload="none" data-id="p000_L4" src="audio/p000_L4.mp3"></audio>
@@ -72,157 +74,183 @@ Cada modelo recibe el comienzo de un fragmento de una grabación que no vio al e
   <audio preload="none" data-id="p003_L4" src="audio/p003_L4.mp3"></audio>
   <audio preload="none" data-id="p003_G20" src="audio/p003_G20.mp3"></audio>
 </div>
-<p class="leyenda">Al cambiar de modelo la reproducción sigue en el mismo segundo; un clic en la figura salta a ese punto. Son los cuatro primeros fragmentos de test y la primera continuación de cada uno, sin elegir. El sonido es de un sintetizador simple, no de un piano. Algunas muestras terminan antes porque cada modelo genera una cantidad fija de tokens y las piezas densas los gastan más rápido.</p>
+<p class="leyenda">Podés cambiar de modelo mientras suena: sigue en el mismo segundo. Un clic en la figura salta a ese punto. Son los primeros cuatro fragmentos del test, con la primera continuación que salió de cada uno; no elegí las mejores. Suena a sintetizador barato porque lo es. Algunas terminan antes: cada modelo genera una cantidad fija de fichas y las piezas con muchas notas se las gastan más rápido.</p>
 <p class="credito">Los comienzos provienen de transcripciones de PiJAMA (CC BY-NC): 1, Andy LaVerne, <em>Oblivion</em>; 2, Tete Montoliu, <em>It Never Entered My Mind</em>; 3, Joanne Brackeen, <em>The Most Beautiful Girl in the World</em>; 4, Ellis Marsalis, <em>When First We Met</em>.</p>
 ```
 :::
 
-G8 y G20 son transformers comunes, de 8 y 20 capas. L4 es el que repite: tiene casi los mismos parámetros que G8 y hace casi el mismo cómputo que G20. Las métricas automáticas de la música generada no los separan (sección 8), así que lo que sigue se apoya en otra medida: cuánto le sorprende a cada modelo la música real.
+G8 y G20 son transformers comunes, de 8 y 20 capas. L4 es el que da vueltas: pesa casi lo mismo que G8, pero para cada ficha hace casi tantas cuentas como G20.
 
-También se puede probar con otros comienzos: [esta demo](https://huggingface.co/spaces/frachee/looped-jazzformer) corre L4 y G8 en el navegador, sin instalar nada. La primera vez descarga unos 60 MB por modelo.
+¿Cuál toca mejor? Con las métricas automáticas que probé no se puede saber, dan casi igual para los tres (lo cuento en la sección 8). Por eso de acá en adelante mido otra cosa: cuánto le sorprende a cada modelo la música de verdad.
 
-## Repetir capas en lugar de agregarlas {#sec-bucle}
+### Probalo vos {#sec-demo .unnumbered}
 
-En un transformer común cada capa tiene sus propios pesos y se usa una sola vez. En uno *looped*, o recurrente en profundidad, un bloque de capas se aplica varias veces sobre su propia salida. La idea se estudió sobre todo en modelos de lenguaje, donde interesa porque permite gastar más cómputo sin agrandar el modelo [@geiping2025huginn; @saunshi2025looped].
-
-::: {.column-page-right}
-```{=html}
-<div class="ot-widget" data-widget="bucle" data-alt="Cuatro pasos: un modelo de ocho capas distintas, uno de veinte, uno con dos capas de entrada, un núcleo de cuatro que se repite cuatro veces y dos de salida, y ese mismo modelo desenrollado en veinte pasos; abajo, barras con parámetros y cómputo de cada uno">
-  <canvas width="1100" height="430"></canvas>
-</div>
-<p class="leyenda">Los tres modelos que comparo. En el último paso, los bloques del mismo color y letra son la misma capa, con los mismos pesos.</p>
-```
-:::
-
-L4 tiene dos capas de entrada, un núcleo de cuatro y dos de salida. El núcleo se aplica cuatro veces, y en cada vuelta recibe dos cosas: lo que calculó en la vuelta anterior y, de nuevo, la salida de las capas de entrada, para que no pierda de vista la música original.
-
-::: {.caja .idea}
-<span class="tag">Idea</span>
-Con esta geometría hay dos comparaciones limpias. Contra G8, a igual cantidad de parámetros, se ve si repetir sirve. Contra G20, a igual cómputo, se ve cuánto cuesta que las capas compartan los pesos.
-:::
-
-Entrené además una variante, Lr, con la misma estructura pero una cantidad de vueltas sorteada en cada paso de entrenamiento (4 en promedio, 12 como máximo). Sirve para preguntar qué pasa si después se le piden más o menos vueltas.
-
-## De las notas a los tokens {#sec-tokens}
-
-Los modelos no trabajan con audio sino con MIDI: qué tecla se toca, cuándo, con cuánta fuerza y por cuánto tiempo. Cada nota se escribe con tres tokens (altura, intensidad y duración) y, si el tiempo avanza, un cuarto que dice cuánto. No hay compases ni acordes anotados: si el modelo aprende armonía o swing, tiene que sacarlos de ahí.
+Acá podés usar L4 y G8 de verdad. Elegís un comienzo, o subís un MIDI tuyo, y el modelo lo sigue. Corre en tu navegador, así que no hay nada que instalar y lo que subas no sale de tu computadora. La primera vez baja unos 60 MB por modelo.
 
 ::: {.column-page-right}
 ```{=html}
-<div class="ot-widget" data-widget="tokens" data-alt="Rollo de piano con las cuatro primeras notas del primer fragmento, que se completan token por token: altura, intensidad, duración y tiempo hasta la nota siguiente">
-  <canvas width="1100" height="430"></canvas>
+<div class="demo" id="demo">
+  <button type="button" class="ot-btn activo">Abrir el modelo acá</button>
+  <a href="https://huggingface.co/spaces/frachee/looped-jazzformer" target="_blank" rel="noopener">o en una página aparte</a>
 </div>
-<p class="leyenda">Las primeras cuatro notas de lo que recibe el modelo en el fragmento 1, token por token. El vocabulario completo tiene 676 tokens y el tiempo se mide de a 10 milisegundos.</p>
+<style>
+.demo { border: 1px solid #e6e7ec; border-radius: 12px; min-height: 130px; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: center; margin: 1.5rem 0; overflow: hidden; }
+.demo iframe { width: 100%; height: min(1000px, 92vh); border: 0; display: block; }
+</style>
+<script>
+// el modelo se carga recién al pedirlo: hasta entonces la página no baja nada
+document.querySelector('#demo button').addEventListener('click', () => {
+  const f = document.createElement('iframe'); f.title = 'Demo de Looped Jazzformer'; f.allow = 'autoplay';
+  f.src = 'https://frachee-looped-jazzformer.static.hf.space/index.html'; document.getElementById('demo').replaceChildren(f);
+});
+</script>
 ```
 :::
 
-El modelo aprende a predecir el token siguiente. De ahí sale la medida que uso en todo el texto, los bits por nota: cuántos bits le cuesta, en promedio, anticipar cada nota real de una grabación que no conoce, sumando su altura, su intensidad, su duración y el momento en que llega. Menos es mejor.
+## Cuatro capas, cuatro vueltas {#sec-bucle}
 
-Hay poco jazz transcripto, así que entrené en dos etapas. Primero, 2000 millones de tokens de Aria-MIDI, que tiene piano de todos los géneros [@bradshaw2025aria]. Después, un ajuste con PiJAMA, que es piano jazz solo: 173 horas para entrenar, 22 para validar y 22 para el test final [@edwards2023pijama]. Los álbumes del test no aparecen en el entrenamiento, y las grabaciones repetidas entre los dos conjuntos se detectaron y se sacaron.
+En un transformer común cada capa tiene sus pesos y se usa una vez. En uno *looped* hay un grupo de capas que se aplica varias veces sobre lo que él mismo acaba de calcular. Casi todo lo que se escribió sobre esto es de modelos de lenguaje, donde atrae porque permite hacer más cuentas sin agrandar el modelo [@geiping2025huginn; @saunshi2025looped].
 
-## El experimento {#sec-diseno}
+::: {.column-page-right}
+```{=html}
+<div class="ot-widget" data-widget="bucle" data-alt="Siete pasos: un modelo de ocho capas, uno de veinte, y uno de ocho en el que las cuatro del medio se recorren cuatro veces; después ese modelo desplegado en veinte capas, y barras que comparan parámetros y cómputo de los tres">
+  <canvas width="1100" height="520"></canvas>
+</div>
+<p class="leyenda">Los bloques con la misma letra y el mismo color son la misma capa, con los mismos pesos.</p>
+```
+:::
 
-Antes de abrir el test dejé escritas las hipótesis, los umbrales y la lista de corridas, y el test se evaluó una sola vez. Las preguntas eran cinco:
+L4 tiene dos capas de entrada, cuatro en el medio (el núcleo) y dos de salida. El núcleo se recorre cuatro veces. En cada vuelta recibe lo que salió de la anterior y, otra vez, lo que salió de las capas de entrada, así no se olvida de la música original.
 
-- P1. ¿Repetir capas mejora a igual cantidad de parámetros? L4 contra G8.
-- P2. ¿Qué parte de la ventaja del modelo grande se recupera a igual cómputo? L4 contra G20.
-- P3. ¿Compartir capas ayuda más cuando hay pocos datos?
-- P4. ¿Se puede cambiar la cantidad de vueltas después de entrenar?
-- P5. ¿El modelo usa más vueltas donde la armonía se mueve?
+Elegí los tamaños para que cada comparación conteste una sola pregunta. G8 pesa lo mismo que L4, así que si L4 le gana es por las vueltas. G20 trabaja lo mismo que L4, así que lo que L4 pierda contra él es el precio de compartir los pesos.
 
-**Configuración.** Los tres modelos usan 768 dimensiones, los mismos datos en el mismo orden y una tasa de aprendizaje elegida en validación para cada uno. El ajuste a jazz se repitió con 3 semillas. Todo corrió en una RTX 5090 Laptop; el preentrenamiento de L4 llevó unas 12 horas de GPU.
+También entrené a Lr, que es igual a L4 salvo que en cada paso de entrenamiento le tocaba una cantidad de vueltas al azar: 4 en promedio y 12 como mucho. Lo necesitaba para ver qué pasa si después le pedís más vueltas, o menos.
 
-**Intervalos.** Son del 95 %, por bootstrap sobre álbumes en PiJAMA y sobre archivos en Aria.
+## Cómo lee música el modelo {#sec-tokens}
 
-## Cuánto recupera {#sec-recupera}
+El modelo nunca escucha audio. Lee MIDI, que dice qué tecla se tocó, cuándo, con cuánta fuerza y cuánto duró. Cada nota se convierte en tres fichas (los *tokens*): altura, fuerza y duración. Si para llegar a la nota siguiente hay que esperar, va una cuarta que dice cuánto.
 
-Para resumir P2 en un número uso la fracción de la ventaja de G20 sobre G8 que recupera L4:
+::: {.column-page-right}
+```{=html}
+<div class="ot-widget" data-widget="tokens" data-alt="Rollo de piano con las cuatro primeras notas del primer fragmento, que se convierten de a una en fichas de altura, fuerza, duración y espera; al final se tapa la última ficha para que el modelo la adivine">
+  <canvas width="1100" height="480"></canvas>
+</div>
+<p class="leyenda">Son las primeras cuatro notas de verdad del fragmento 1. En total hay 676 fichas posibles y el tiempo se mide de a 10 milisegundos.</p>
+```
+:::
+
+En ningún lado dice dónde empieza un compás ni qué acorde está sonando. Si el modelo aprende algo de armonía o de swing, lo tiene que sacar de estas fichas.
+
+Su único trabajo es adivinar la que sigue. De ahí sale el número que uso en todo el texto, los bits por nota: cuánto le cuesta, en promedio, anticipar cada nota de una grabación que no conoce, sumando la altura, la fuerza, la duración y el momento en que llega. Mientras más bajo, mejor.
+
+Jazz transcripto hay poco, así que entrené en dos etapas. Primero, 2000 millones de fichas de Aria-MIDI, que tiene piano de todos los géneros [@bradshaw2025aria]. Después, un ajuste con PiJAMA, que es piano jazz solo [@edwards2023pijama]: 173 horas para entrenar, 22 para validar y 22 que guardé para el test. Ningún disco del test está en el entrenamiento, y saqué las grabaciones que aparecían repetidas entre los dos conjuntos.
+
+## Qué quería saber {#sec-diseno}
+
+Eran cinco preguntas:
+
+1. ¿Dar vueltas mejora a un modelo del mismo tamaño?
+2. ¿Cuánto se acerca al modelo grande que hace las mismas cuentas?
+3. ¿Compartir capas ayuda más cuando hay pocos datos?
+4. ¿Se le puede cambiar la cantidad de vueltas después de entrenarlo?
+5. ¿Da más vueltas en los momentos en que la armonía se mueve?
+
+Antes de mirar el test dejé por escrito qué esperaba en cada una, a partir de qué número lo iba a dar por bueno y qué corridas iba a hacer. Es fácil encontrarle una explicación linda a cualquier resultado cuando ya lo viste. El test lo corrí una sola vez.
+
+Los tres modelos tienen 768 dimensiones y vieron los mismos datos en el mismo orden. A cada uno le busqué su tasa de aprendizaje en validación, y el ajuste a jazz lo repetí con 3 semillas. Entrené todo en una RTX 5090 de notebook; sólo el preentrenamiento de L4 llevó unas 12 horas de GPU. Los intervalos que aparecen son del 95 %, por bootstrap sobre discos en PiJAMA y sobre archivos en Aria.
+
+## ¿Sirve repetir? {#sec-recupera}
+
+Sí. L4 pesa casi lo mismo que G8 y gasta 0,18 bits menos por nota después del preentrenamiento, y 0,16 menos después del ajuste a jazz. En las 3 semillas del ajuste el orden es el mismo.
+
+Al modelo grande no lo alcanza. Para decir cuánto le falta uso una cuenta simple: de la distancia que hay entre G8 y G20, qué parte recorre L4.
 
 ::: {.formula-clave}
 $$
-\rho \;=\; \frac{\text{bits}(\text{G8}) - \text{bits}(\text{L4})}{\text{bits}(\text{G8}) - \text{bits}(\text{G20})} .
+\rho \;=\; \frac{\text{bits}(\text{G8}) - \text{bits}(\text{L4})}{\text{bits}(\text{G8}) - \text{bits}(\text{G20})}
 $$
 :::
 
-Vale 0 si repetir no aporta nada y 1 si iguala al modelo grande.
+Si da 0, las vueltas no aportaron nada. Si da 1, L4 empató con el grande.
 
 ::: {.column-page-right}
 ```{=html}
-<div class="ot-widget" data-widget="recupera" data-alt="Tres rectas que van de G8 a G20, una por régimen de entrenamiento, con la posición de L4: 50 por ciento en el preentrenamiento, 61 en el ajuste a jazz y 54 entrenando sólo con jazz">
-  <canvas width="1100" height="430"></canvas>
+<div class="ot-widget" data-widget="recupera" data-alt="Tres rectas que van de G8 a G20, con la posición de L4: 50 por ciento en piano de todo tipo, 61 en jazz y 54 entrenando sólo con jazz; una franja marca lo esperable en texto">
+  <canvas width="1100" height="450"></canvas>
 </div>
-<p class="leyenda">Posición de L4 entre G8 y G20 en test. La franja verde es lo que se esperaría en texto. El tercer régimen es descriptivo: G8 tiene ahí una sola semilla.</p>
+<p class="leyenda">Los números debajo de cada punto son bits por nota en el test. La tercera fila es sólo descriptiva, porque ahí G8 tiene una sola semilla.</p>
 ```
 :::
 
-**P1: repetir sirve.** Con casi los mismos parámetros que G8, L4 gasta 0,18 bits menos por nota tras el preentrenamiento y 0,16 menos tras el ajuste a jazz. El orden es el mismo en las 3 semillas del ajuste.
+Dio 50 % en el preentrenamiento [49; 52] y 61 % en jazz [59; 63], con el 41 % de los parámetros de G20. Lo que te ahorrás es memoria: por cada ficha hace prácticamente las mismas cuentas.
 
-**P2: pero no alcanza al modelo grande.** L4 recupera el 50 % de la ventaja en el preentrenamiento [49; 52] y el 61 % en jazz [59; 63]. A cambio usa el 41 % de los parámetros de G20. Lo que ahorra es memoria, no cómputo: por cada token trabaja lo mismo.
+En modelos de texto hay una ley que predice cuánto vale cada repetición [@schwethelm2026isodepth]. Llevada a este tamaño da entre 0,36 y 0,53: el preentrenamiento cae ahí adentro y el jazz queda por arriba. Me encantaría decir que la música se presta más para repetir, pero esa ley se ajustó con texto y con otro optimizador, así que la comparación es bastante a ojo.
 
-En texto hay una ley que predice cuánto vale cada repetición [@schwethelm2026isodepth]. Llevada a este tamaño da entre 0,36 y 0,53. El preentrenamiento cae en esa franja y el ajuste a jazz queda por encima. No lo leería como que la música se presta mejor a repetir: esa ley se ajustó en otro dominio y con otro optimizador, así que la comparación es aproximada.
+## ¿Y si le pido más vueltas? {#sec-vueltas}
 
-## Cuántas vueltas {#sec-vueltas}
-
-Una promesa de estos modelos es la profundidad elástica: pocas vueltas cuando hay apuro, más cuando se quiere calidad.
+Lo más tentador de estos modelos es poder elegir en el momento: pocas vueltas si estás apurado, más si querés que salga mejor.
 
 ::: {.column-page-right}
 ```{=html}
 <div class="ot-widget" data-widget="vueltas" data-alt="Curvas de bits por nota según la cantidad de vueltas al evaluar: Lr baja hasta unas cuatro o seis vueltas y queda plana hasta 24; L4 sólo funciona bien con cuatro">
-  <canvas width="1100" height="430"></canvas>
+  <canvas width="1100" height="480"></canvas>
 </div>
-<p class="leyenda">Bits por nota en PiJAMA-test tras el ajuste. Lr: promedio de 3 semillas; L4: una. Las líneas punteadas son G8 y G20.</p>
+<p class="leyenda">Bits por nota en el test de PiJAMA, después del ajuste a jazz. Lr es el promedio de 3 semillas y L4 es una sola. Pasando el puntero se ven los valores exactos.</p>
 ```
 :::
 
-**P4: se cumple, si se entrena para eso.** Lr mejora con cada vuelta hasta unas 4 a 6 y después queda plano, incluso con 24, el doble del máximo que vio al entrenar. Con dos vueltas ya supera a G8.
+Con Lr funciona. Mejora con cada vuelta hasta la cuarta o la sexta y después se queda quieto, aun con 24, que es el doble de lo máximo que vio al entrenar. Con dos vueltas ya le gana a G8.
 
-L4, que siempre dio cuatro, no tolera otra cosa: con tres pasa de 12,01 a 13,12, bastante peor que G8, y con más de cuatro también empeora. La elasticidad no viene con la arquitectura, sino con haber entrenado con una cantidad variable. El costo es bajo: con cuatro vueltas, Lr queda 0,04 bits detrás de L4.
+L4 es otra historia. Entrenó siempre con cuatro y no sabe hacer otra cosa: con tres salta de 12,01 a 13,12, bastante peor que G8, y con más de cuatro también empeora. Así que, si querés poder elegir, tenés que entrenarlo con vueltas variables desde el principio. Sale barato: con cuatro vueltas, Lr queda apenas 0,04 bits detrás de L4.
 
 ## ¿Piensa más cuando cambia la armonía? {#sec-armonia}
 
-Si a Lr se le permite parar cuando su predicción deja de cambiar, ¿usa más vueltas en los momentos en que la armonía se mueve? Para medir ese movimiento usé HCDF, una función que detecta cambios en el contenido armónico [@harte2006hcdf]. El análisis descuenta otras cosas que hacen difícil a una nota, como la incertidumbre del modelo, la densidad o el registro.
+Esta era la que más me divertía. A Lr se lo puede dejar parar solo, cuando ve que otra vuelta ya no le cambia la predicción. Entonces se puede mirar en qué notas se queda pensando más, y ver si son las notas donde la armonía se mueve.
+
+Para medir ese movimiento usé HCDF, una función que detecta cambios en el contenido armónico [@harte2006hcdf]. Hay otras cosas que hacen difícil a una nota, como la densidad, el registro o lo inseguro que esté el modelo, y el análisis las descuenta.
 
 ::: {.column-page-right}
 ```{=html}
-<div class="ot-widget" data-widget="armonia" data-alt="Izquierda: vueltas promedio por tipo de token, 4,5 para la altura, 4,4 para el tiempo, 4,0 para la duración y 3,2 para la intensidad. Derecha: coeficiente del movimiento armónico en tres semillas, cerca de 0,027, por debajo del mínimo de 0,05 fijado antes">
+<div class="ot-widget" data-widget="armonia" data-alt="Primero, vueltas promedio por tipo de ficha: 4,5 para la altura, 4,4 para la espera, 4,0 para la duración y 3,2 para la fuerza. Después, el efecto del movimiento armónico en tres semillas, cerca de 0,027, por debajo del mínimo de 0,05. Al final, la diferencia en bruto de más 0,15 vueltas pasa a menos 0,03 al comparar notas igual de inciertas">
   <canvas width="1100" height="430"></canvas>
 </div>
-<p class="leyenda">Izquierda: promedio de 3 semillas. Derecha: el coeficiente de cada semilla y, para la primera, su intervalo del 95 %. La hipótesis pedía llegar a la franja verde.</p>
+<p class="leyenda">Las vueltas por tipo de ficha son el promedio de 3 semillas. La línea oscura sobre la semilla 1 es su intervalo del 95 %. La última comparación es de la semilla 1.</p>
 ```
 :::
 
-**P5: no se cumple.** El efecto es positivo en las 3 semillas, pero queda en la mitad del mínimo que había fijado para considerarlo relevante.
+No se cumplió. El efecto aparece en las 3 semillas y siempre para el lado que esperaba, pero llega más o menos a la mitad de lo mínimo que me había puesto para tomarlo en serio.
 
-Además, el signo depende de cómo se mire. En bruto, las notas con más movimiento armónico usan 0,15 vueltas más. Si se las compara con notas que le generan al modelo la misma incertidumbre, usan 0,03 menos. No lo leería como señal de que el modelo razona sobre la armonía.
+Y depende de cómo lo mires. En bruto, las notas con más movimiento armónico usan 0,15 vueltas más. Si las comparás con notas que al modelo le resultan igual de inciertas, usan 0,03 menos. Con eso no puedo decir que esté pensando en la armonía.
 
-Lo que sí se ve es más mundano: elegir la altura le lleva más vueltas que elegir la intensidad, y la primera nota de un acorde, más que las que la acompañan. Esto es descriptivo.
+Lo que sí se ve es más terrenal: elegir qué tecla tocar le lleva más vueltas que elegir con cuánta fuerza, y la primera nota de un acorde le lleva más que las que la acompañan. Esto último lo miré sin una hipótesis previa.
 
-## Lo demás {#sec-resto}
+## Otras cosas que probé {#sec-resto}
 
-**P3: compartir capas no ayudó más con pocos datos.** Esperaba que, sin preentrenamiento, la desventaja de L4 frente a G20 se achicara, porque menos parámetros deberían sobreajustar menos. Quedó igual: 0,107 bits entrenando sólo con jazz, contra 0,102 con preentrenamiento.
+Con pocos datos, compartir capas no ayudó más. Yo esperaba que entrenando sólo con jazz la desventaja de L4 frente a G20 se achicara, porque con menos parámetros debería memorizar menos. Quedó igual: 0,107 bits sin preentrenamiento y 0,102 con.
 
-**Parar temprano no convino.** Dejar que cada token use las vueltas que necesita dio 12,151 bits por nota, contra 12,131 de una cantidad fija equivalente. También fue más lento: 182 tokens por segundo contra 280 con tres vueltas fijas, en una implementación sin optimizar.
+Dejar que cada ficha use las vueltas que necesite suena bien y no convino. Dio 12,151 bits por nota, contra 12,131 de usar una cantidad fija equivalente. Encima fue más lento: 182 fichas por segundo contra 280 con tres vueltas fijas, aunque es una implementación sin optimizar.
 
-**Las métricas de la música generada no separan a los modelos.** Comparé las distribuciones de 15 rasgos (densidad, registro, intervalos y otros) entre las continuaciones y la música real. El parecido promedio va de 0,84 a 0,86 en todos los sistemas, y G8 empata con G20 aunque predice peor. No es tan raro: en piano generado, predecir mejor no siempre coincide con lo que prefieren los oyentes [@lehmkuhl2025piano].
+Las métricas automáticas no me sirvieron para decidir cuál suena mejor. Comparé 15 rasgos (densidad, registro, intervalos y otros) entre lo que generan los modelos y la música real, y el parecido promedio da entre 0,84 y 0,86 en todos. G8 empata con G20, que predice mejor. Ya se había visto en piano generado que predecir mejor no siempre coincide con lo que prefiere la gente que escucha [@lehmkuhl2025piano].
 
-**Una pista para seguir.** En tríos de jazz, que ningún modelo vio al entrenar [@cheston2024jtd], L4 entrenado sólo con PiJAMA le gana a G20 en las 3 semillas, por entre 0,05 y 0,10 bits. Con preentrenamiento pasa al revés. Podría querer decir que compartir capas ayuda a generalizar, pero no estaba entre las hipótesis y lo vi después de abrir el test: hace falta un experimento aparte.
+Y una sorpresa que me dejó pensando. En tríos de jazz, que ningún modelo vio al entrenar [@cheston2024jtd], el L4 entrenado sólo con PiJAMA le gana a G20 en las 3 semillas, por entre 0,05 y 0,10 bits. Con preentrenamiento pasa al revés. Capaz que compartir capas ayuda a generalizar, pero no estaba entre mis hipótesis y lo vi con el test ya abierto. Para creerlo hace falta un experimento aparte.
 
-## Límites {#sec-limites}
+## Lo que falta para creerlo del todo {#sec-limites}
 
-::: {.caja .prueba}
-<span class="tag">Límites del experimento</span>
-L4 y G20 tienen un solo preentrenamiento cada uno; las 3 semillas del ajuste parten de ahí, y los intervalos no incluyen esa variación. En G8, donde hice dos, la diferencia tras el ajuste es de 0,01 bits. En jazz ganó la tasa de aprendizaje más alta que probé, así que los números podrían moverse con valores mayores. El test de PiJAMA se apoya en 28 grupos de pianista y álbum. Los datos son transcripciones automáticas, con sus errores. Probé un solo tamaño de modelo. Y no hice una prueba de escucha con personas, que es lo que haría falta para decir cuál suena mejor.
-:::
+L4 y G20 tienen un solo preentrenamiento cada uno. Las 3 semillas del ajuste salen todas de ahí, y los intervalos no cuentan esa variación. En G8 hice dos y, después del ajuste, la diferencia fue de 0,01 bits.
 
-Lo que seguiría es repetir el preentrenamiento de L4 y G20 con otra semilla, poner a prueba la pista de los tríos con un experimento propio y hacer la prueba de escucha.
+En jazz ganó la tasa de aprendizaje más alta que probé, así que con una mayor los números se podrían mover. El test de PiJAMA se apoya en 28 grupos de pianista y disco, los datos son transcripciones automáticas con sus errores, y probé un solo tamaño de modelo.
 
-## Resumen en cinco ideas {#sec-resumen}
+Y no hice una prueba de escucha con personas, que es lo que haría falta para decir cuál suena mejor.
 
-1. Repetir las mismas capas mejora a un transformer de piano jazz sin sumarle casi parámetros.
-2. Recupera entre la mitad y tres quintos de la ventaja de un modelo de igual cómputo con capas distintas: ahorra memoria, no cálculo.
-3. La cantidad de vueltas se puede cambiar después sólo si se entrenó con vueltas variables, y más allá de unas seis no aporta.
-4. No encontré que el modelo dedique claramente más vueltas al movimiento armónico, ni que compartir capas ayude más con pocos datos.
-5. Predecir mejor no se tradujo en una diferencia medible en la música generada.
+Si lo sigo, haría eso, repetiría el preentrenamiento de L4 y G20 con otra semilla y le daría a lo de los tríos su propio experimento.
+
+## En resumen {#sec-resumen}
+
+- Pasar varias veces por las mismas capas mejora a un transformer de piano jazz casi sin sumarle parámetros.
+- Recupera entre la mitad y tres quintos de lo que se gana con un modelo grande que hace las mismas cuentas. Ahorra memoria, pero no cálculo.
+- La cantidad de vueltas se puede cambiar después sólo si entrenó con vueltas variables, y pasadas unas seis ya no suma.
+- No encontré que dé claramente más vueltas cuando se mueve la armonía, ni que compartir capas ayude más con pocos datos.
+- Predecir mejor no se notó en las métricas de la música que genera.
 
 ## Referencias {.unnumbered}
 
@@ -231,4 +259,4 @@ Lo que seguiría es repetir el preentrenamiento de L4 y G20 con otra semilla, po
 
 <p class="pie"><strong>Declaración de uso de IA.</strong> Usé un asistente de IA (Claude, de Anthropic) para diseñar y programar el experimento, analizar los resultados, hacer las figuras y redactar este texto. Yo propuse la idea y guié el proceso.</p>
 
-<p class="pie">El código, el preregistro y los resultados completos están en la carpeta <code>experimento/</code> del <a href="https://github.com/luccafrachelle/looped-jazzformer">repositorio</a>. Los pesos de los tres modelos están en <a href="https://huggingface.co/frachee/looped-jazzformer">Hugging Face</a>, con licencia CC BY-NC-SA 4.0 porque Aria-MIDI y PiJAMA, los datos de entrenamiento, tienen licencias no comerciales. Los datos no se distribuyen.</p>
+<p class="pie">El código, lo que dejé escrito antes del test y los resultados completos están en la carpeta <code>experimento/</code> del <a href="https://github.com/luccafrachelle/looped-jazzformer">repositorio</a>. Los pesos de los tres modelos están en <a href="https://huggingface.co/frachee/looped-jazzformer">Hugging Face</a>, con licencia CC BY-NC-SA 4.0 porque Aria-MIDI y PiJAMA, los datos de entrenamiento, tienen licencias no comerciales. Los datos no se distribuyen.</p>

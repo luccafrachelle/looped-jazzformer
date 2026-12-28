@@ -1,145 +1,226 @@
 <script>
-/* Widgets de la entrada: bucle, tokens, escucha, recupera, vueltas y armonia.
-   Los números salen de window.JAZZ (widgets/datos.html), que genera scripts/datos_widgets.py. */
+/* Figuras de la entrada, en SVG + GSAP sobre widgets/anim.html (la misma base que la entrada de I-JEPA).
+   Los números salen de window.JAZZ (widgets/datos.html), que genera scripts/datos_widgets.py.
+   'escucha' es la única en canvas: redibuja cientos de notas por cuadro, sincronizadas con el audio. */
 (function () {
-  const K = window.OTK, D = window.JAZZ, { C, setupCanvas, text, parrafo, caja, flecha, dot, ease, clamp, alfa } = K;
+  const K = window.OTK, A = window.OTA, D = window.JAZZ, { C, clamp, alfa, ease } = K, { el, tr } = A;
   const COL = { G8: C.grey2, L4: C.coralD, G20: C.blue, Lr: C.teal };
   const num = (x, n) => x.toFixed(n).replace('.', ',').replace('-', '−');
-  const linea = (ctx, x0, y0, x1, y1, color, lw = 1, dash = []) => {
-    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
-  };
+  const oculto = g => { g.style.opacity = 0; return g; };
+  const linea = (p, x1, y1, x2, y2, color, lw = 1, dash) => el('line', { x1, y1, x2, y2, stroke: color, 'stroke-width': lw, 'stroke-dasharray': dash, 'stroke-linecap': 'round' }, p);
+  const nueva = () => gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+  const figura = (nombre, h, dibujar) => K.register(nombre, root => { const S = A.svg(root, 1100, h); A.cuandoFuentes(() => dibujar(root, S)); });
+  const titulos = (S, t) => { const R = A.rotulos(S, t, { x: 20, y: 34, size: 21, weight: '600', color: C.navy }); R.set(0); return R; };
+  // número que cuenta: el estado vive en la línea de tiempo, así que también funciona al volver atrás
+  const contar = (tl, nodo, de, a, fmt, at, dur) => { const o = { v: de }; tl.to(o, { v: a, duration: dur, onUpdate() { nodo.textContent = fmt(o.v); } }, at); };
 
-  // ============================================================ bucle: 8 capas, 20 capas, y 4 capas repetidas
-  K.register('bucle', root => {
-    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
-    const BW = 36, GAP = 10, BH = 74, Y = 118, x0 = n => (W - (n * BW + (n - 1) * GAP)) / 2;
-    const NUCLEO = ['#ce5553', '#f28482', '#e0a100', '#2a9d8f'], BORDE = '#5b6b8c';
-    const bloque = (x, y, color, s, w = BW) => { caja(ctx, x, y, w, BH, { r: 7, fill: color }); text(ctx, s, x + w / 2, y + BH / 2 + 5, { color: '#fff', size: 14, weight: '600', align: 'center' }); };
-    const TIT = [
-      ['G8 · ocho capas distintas', 'Cada capa tiene sus propios pesos y se usa una sola vez.'],
-      ['G20 · veinte capas distintas', 'Dos veces y media los parámetros y el cómputo de G8.'],
-      ['L4 · cuatro capas que se repiten cuatro veces', 'Dos capas de entrada, un núcleo de cuatro que se aplica en bucle y dos de salida.'],
-      ['L4, desenrollado', 'El recorrido tiene veinte capas, como en G20, pero con los pesos de ocho.']];
-    const costos = i => {
-      const activo = ['G8', 'G20', 'L4', 'L4'][i];
-      [['Parámetros (millones)', 'params', 150, 1], ['Cómputo por token (GFLOP)', 'gflop', 0.38, 2]].forEach(([tit, k, max, dec], c) => {
-        const x = 90 + c * 500, y = 290;
-        text(ctx, tit, x, y, { color: C.navy, size: 14, weight: '600' });
-        ['G8', 'L4', 'G20'].forEach((a, j) => {
-          const yy = y + 16 + j * 34, o = a === activo ? 1 : 0.35, v = D.costo[a][k];
-          text(ctx, a, x, yy + 17, { color: alfa(COL[a], o), size: 14, weight: '700' });
-          caja(ctx, x + 40, yy, 300 * v / max, 24, { r: 4, fill: alfa(COL[a], 0.85 * o) });
-          text(ctx, num(v, dec), x + 48 + 300 * v / max, yy + 17, { color: alfa(C.navy, Math.max(o, 0.6)), size: 14, weight: '600' });
-        });
+  // ============================================================ bucle: de 8 capas a 20, y de ahí a 4 que se repiten
+  figura('bucle', 520, (root, S) => {
+    const Y = 108, BH = 70, LY = 212, YV = 272, NUC = ['#ce5553', '#f28482', '#e0a100', '#2a9d8f'], BORDE = '#5b6b8c';
+    const L8 = { w: 62, x: k => 550 + (k - 3.5) * 78 }, L20 = { w: 40, x: k => 550 + (k - 9.5) * 51 };
+    const head = titulos(S, [
+      'G8: ocho capas, cada una con sus propios pesos',
+      'La música entra por la izquierda y cada capa la transforma una vez',
+      'G20: la salida de siempre, sumar capas. Son veinte y pesa dos veces y media más',
+      'L4: volvemos a ocho capas, pero las cuatro del medio se van a repetir',
+      'Entra, da cuatro vueltas por las mismas cuatro capas y sale',
+      'Desenrollado, el recorrido es de veinte capas con los pesos de ocho',
+      'L4 pesa como G8 y trabaja como G20']);
+    // bucle y reinyección de la entrada, detrás de los bloques
+    const marco = oculto(el('rect', { x: L8.x(2) - 41, y: Y - 10, width: L8.x(5) - L8.x(2) + 82, height: BH + 20, rx: 14, fill: alfa(C.coral, 0.1), stroke: C.coralD, 'stroke-width': 2, 'stroke-dasharray': '6 5' }, S));
+    const pista = oculto(el('path', { d: `M${L8.x(5)},${LY} Q${L8.x(5) + 34},${LY} ${L8.x(5) + 34},${(LY + YV) / 2} T${L8.x(5)},${YV} H${L8.x(2)} Q${L8.x(2) - 34},${YV} ${L8.x(2) - 34},${(LY + YV) / 2} T${L8.x(2)},${LY}`, fill: 'none', stroke: alfa(C.coralD, 0.45), 'stroke-width': 2.5, 'stroke-dasharray': '2 7', 'stroke-linecap': 'round' }, S));
+    const rein = oculto(el('g', {}, S));
+    A.flecha(rein, `M${L8.x(1)},${Y - 4} C${L8.x(1)},${Y - 44} ${L8.x(2)},${Y - 44} ${L8.x(2)},${Y - 14}`, C.teal, { lw: 2.5, dash: '5 4' });
+    A.texto(rein, 'en cada vuelta también vuelve a ver la entrada', L8.x(2) + 18, Y - 24, { size: 17, weight: '600', color: C.teal });
+
+    const B = [...Array(20)].map((_, i) => {
+      const g = el('g', { transform: tr(i < 8 ? L8.x(i) : L20.x(i), Y) }, S), w = i < 8 ? L8.w : L20.w;
+      const r = el('rect', { x: -w / 2, y: 0, width: w, height: BH, rx: 8, fill: COL.G8 }, g);
+      const t = s => el('text', { x: 0, y: BH / 2 + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 600, fill: '#fff' }, g).textContent = s;
+      t(String(i + 1)); const a = g.lastChild; t(i < 8 ? ['E1', 'E2', 'A', 'B', 'C', 'D', 'S1', 'S2'][i] : 'ABCD'[i % 4]); const b = oculto(g.lastChild);
+      if (i > 7) oculto(g);
+      return { g, r, a, b, col: i < 2 || i === 6 || i === 7 ? BORDE : NUC[i < 8 ? i - 2 : i % 4] };
+    });
+    const grupos = oculto(el('g', {}, S));
+    for (let v = 0; v < 4; v++) { const a = L20.x(2 + 4 * v) - 20, b = L20.x(5 + 4 * v) + 20; linea(grupos, a, Y - 12, b, Y - 12, C.coralD, 3); A.texto(grupos, 'vuelta ' + (v + 1), (a + b) / 2, Y - 22, { size: 17, weight: '600', color: C.coralD, anchor: 'middle' }); }
+
+    // la representación que viaja: una pila de celdas que cambia en cada capa
+    const R = K.mulberry(11), val = () => [...Array(6)].map(() => R()), TW = 16, TH = 46, V = A.vector(S, val(), { w: TW, h: TH, color: C.red });
+    const pos = (x, y = LY) => tr(x - TW / 2, y - TH / 2), sal = L8.x(0) - 76;
+    V.g.setAttribute('transform', pos(sal));
+    const cuenta = A.rotulos(S, ['', 'vuelta 1 de 4', 'vuelta 2 de 4', 'vuelta 3 de 4', 'vuelta 4 de 4'], { x: (L8.x(2) + L8.x(5)) / 2, y: (LY + YV) / 2 + 7, size: 20, weight: '700', color: C.coralD, anchor: 'middle' });
+
+    // costos
+    const barras = {}, filaY = { G8: 0, L4: 1, G20: 2 };
+    [['params', 'Lo que pesa', 'millones de parámetros', 150, 1, 20], ['gflop', 'Lo que trabaja', 'GFLOP por ficha', 0.38, 2, 540]].forEach(([k, tit, sub, max, dec, x]) => {
+      const t = A.texto(S, tit, x, 336, { size: 19, weight: '700', color: C.navy }); A.texto(S, sub, x + t.ancho + 12, 336, { size: 17, color: C.grey2 });
+      ['G8', 'L4', 'G20'].forEach(a => {
+        const y = 354 + filaY[a] * 42, w = 330 * D.costo[a][k] / max;
+        const g = oculto(el('g', {}, S)); A.texto(g, a, x, y + 21, { size: 18, weight: '700', color: COL[a] });
+        const r = el('rect', { x: x + 50, y, width: 0, height: 28, rx: 5, fill: COL[a] }, g), n = A.texto(g, num(D.costo[a][k], dec), x + 60 + w, y + 21, { size: 18, weight: '600', color: C.navy });
+        (barras[a] = barras[a] || []).push({ g, r, n, w });
       });
+    });
+    const igual = [[20, 'G8', 'L4', 'casi igual'], [540, 'L4', 'G20', 'casi igual']].map(([x, a, b, s]) => {
+      const g = oculto(el('g', {}, S)), k = x === 20 ? 0 : 1, y0 = 368 + filaY[a] * 42, y1 = 368 + filaY[b] * 42, xx = x + 60 + Math.max(barras[a][k].w, barras[b][k].w) + 62;
+      el('path', { d: `M${xx},${y0} h10 V${y1} h-10`, fill: 'none', stroke: C.red, 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, g);
+      A.texto(g, s, xx + 20, (y0 + y1) / 2 + 6, { size: 18, weight: '700', color: C.red }); return g;
+    });
+
+    barras.G8.forEach(b => { b.g.style.opacity = 1; b.r.setAttribute('width', b.w); });
+    const tl = nueva(); tl.addLabel('s0', 0); let at = 0;
+    const paso = n => { at = tl.duration(); tl.addLabel('s' + n, at); };
+    const visita = (i, x, t, d) => {            // el vector llega a una capa, la capa salta y el vector cambia
+      const v = val(), g = B[i].g, dx = L => tr(x, Y + L);
+      tl.to(V.g, { attr: { transform: pos(x) }, duration: d, ease: 'none' }, t).to(V.cells, { attr: { 'fill-opacity': j => A.op(v[j]) }, duration: d * 0.8 }, t + d * 0.6)
+        .to(g, { attr: { transform: dx(9) }, duration: d * 0.6, ease: 'power2.out' }, t + d * 0.7).to(g, { attr: { transform: dx(0) }, duration: 0.45, ease: 'back.out(3)' }, t + d * 1.3);
     };
-    const escena = (i, now) => {
-      const u = (now / 6000) % 1;
-      text(ctx, TIT[i][0], W / 2, 34, { color: C.navy, size: 19, weight: '700', align: 'center' });
-      text(ctx, TIT[i][1], W / 2, 60, { color: C.grey2, size: 14.5, align: 'center' });
-      const yp = Y + BH + 18;
-      if (i < 2) {
-        const n = i ? 20 : 8, x = x0(n);
-        for (let k = 0; k < n; k++) bloque(x + k * (BW + GAP), Y, COL[i ? 'G20' : 'G8'], String(k + 1));
-        linea(ctx, x, yp, W - x, yp, C.grid, 2); dot(ctx, x + (W - 2 * x) * u, yp, C.red, 7);
-      } else if (i === 2) {
-        const w = 58, g = 14, x = (W - (8 * w + 7 * g)) / 2, xx = k => x + k * (w + g);
-        for (let k = 0; k < 8; k++) { const nu = k > 1 && k < 6; bloque(xx(k), Y, nu ? NUCLEO[k - 2] : BORDE, nu ? 'ABCD'[k - 2] : ['E1', 'E2', '', '', '', '', 'S1', 'S2'][k], w); }
-        caja(ctx, xx(2) - 7, Y - 8, 4 * w + 3 * g + 14, BH + 16, { r: 12, stroke: C.coralD, lw: 2, dash: [6, 5] });
-        const a = xx(5) + w / 2, b = xx(2) + w / 2, yb = Y + BH + 46;
-        flecha(ctx, [[a, Y + BH + 10], [a, yb], [b, yb], [b, Y + BH + 14]], C.coralD, { lw: 2.5 });
-        // la ficha entra, da cuatro vueltas y sale
-        const s = u * 6, enL = (p, q, t) => p + (q - p) * t; let px, py = Y - 20, v = 0;
-        if (s < 0.7) px = enL(xx(0), xx(2), s / 0.7);
-        else if (s < 5.1) { const q = (s - 0.7) / 1.1, f = q % 1; v = Math.min(4, Math.floor(q) + 1); px = enL(xx(2), xx(5) + w, f); }
-        else px = enL(xx(6), xx(7) + w, (s - 5.1) / 0.9);
-        dot(ctx, px, py, C.red, 7);
-        text(ctx, v ? 'vuelta ' + v + ' de 4' : s < 1 ? 'entrada' : 'salida', (a + b) / 2, yb + 22, { color: C.coralD, size: 14, weight: '600', align: 'center' });
-      } else {
-        const x = x0(20), xx = k => x + k * (BW + GAP);
-        for (let k = 0; k < 20; k++) { const nu = k > 1 && k < 18; bloque(xx(k), Y, nu ? NUCLEO[(k - 2) % 4] : BORDE, nu ? 'ABCD'[(k - 2) % 4] : ['E1', 'E2'][k] || ['S1', 'S2'][k - 18]); }
-        for (let v = 0; v < 4; v++) { const a = xx(2 + 4 * v), b = xx(5 + 4 * v) + BW; linea(ctx, a, Y - 12, b, Y - 12, C.coralD, 2.5); text(ctx, 'vuelta ' + (v + 1), (a + b) / 2, Y - 19, { color: C.coralD, size: 13, weight: '600', align: 'center' }); }
-        linea(ctx, x, yp, W - x, yp, C.grid, 2); dot(ctx, x + (W - 2 * x) * u, yp, C.red, 7);
+    const barra = (a, t) => barras[a].forEach((b, k) => { tl.to(b.g, { opacity: 1, duration: 0.4 }, t + k * 0.15); tl.to(b.r, { attr: { width: b.w }, duration: 0.9, ease: 'power3.out' }, t + 0.1 + k * 0.15); });
+
+    // s1: el vector recorre las ocho capas
+    head.a(tl, 1, at); for (let i = 0; i < 8; i++) visita(i, L8.x(i), at + 0.5 + i * 0.27, 0.27);
+    tl.to(V.g, { attr: { transform: pos(L8.x(7) + 76) }, duration: 0.4, ease: 'power2.out' }, at + 0.5 + 8 * 0.27); paso(1);
+
+    // s2: entran doce capas más y el vector recorre las veinte
+    head.a(tl, 2, at); tl.to(V.g, { opacity: 0, duration: 0.3 }, at);
+    B.forEach((b, i) => {
+      if (i < 8) tl.to(b.g, { attr: { transform: tr(L20.x(i), Y) }, duration: 0.9 }, at + 0.4).to(b.r, { attr: { x: -20, width: 40, fill: COL.G20 }, duration: 0.9 }, at + 0.4);
+      else tl.set(b.r, { attr: { fill: COL.G20 } }, at + 0.1).fromTo(b.g, { opacity: 0, attr: { transform: tr(L20.x(i) + 60, Y) } }, { opacity: 1, attr: { transform: tr(L20.x(i), Y) }, duration: 0.6, ease: 'power3.out', immediateRender: false }, at + 0.7 + (i - 8) * 0.05);
+    });
+    const a2 = at + 2; tl.set(V.g, { attr: { transform: pos(L20.x(0) - 40) } }, a2 - 0.1).to(V.g, { opacity: 1, duration: 0.2 }, a2);
+    for (let i = 0; i < 20; i++) visita(i, L20.x(i), a2 + 0.2 + i * 0.12, 0.12);
+    barra('G20', a2 + 1.4); paso(2);
+
+    // s3: sobran doce; las del medio se pintan y se enmarcan
+    head.a(tl, 3, at); tl.to(V.g, { opacity: 0, duration: 0.3 }, at);
+    B.forEach((b, i) => { if (i > 7) tl.to(b.g, { opacity: 0, attr: { transform: tr(L20.x(i), Y + 60) }, duration: 0.6, ease: 'power2.in' }, at + 0.3 + (i - 8) * 0.03); });
+    for (let i = 0; i < 8; i++) tl.to(B[i].g, { attr: { transform: tr(L8.x(i), Y) }, duration: 0.9 }, at + 0.8).to(B[i].r, { attr: { x: -L8.w / 2, width: L8.w, fill: B[i].col }, duration: 0.9 }, at + 0.8)
+      .to(B[i].a, { opacity: 0, duration: 0.3 }, at + 0.9).to(B[i].b, { opacity: 1, duration: 0.4 }, at + 1.2);
+    tl.to([marco, pista], { opacity: 1, duration: 0.6 }, at + 1.7).set(V.g, { attr: { transform: pos(sal) } }, at + 1.6).to(V.g, { opacity: 1, duration: 0.4 }, at + 1.9); paso(3);
+
+    // s4: cuatro vueltas
+    head.a(tl, 4, at); let t = at + 0.5; visita(0, L8.x(0), t, 0.3); visita(1, L8.x(1), t + 0.3, 0.3); t += 0.6; tl.to(rein, { opacity: 1, duration: 0.5 }, t);
+    for (let v = 0; v < 4; v++) {
+      cuenta.a(tl, v + 1, t - 0.1); const d = 0.24;
+      for (let k = 0; k < 4; k++) visita(2 + k, L8.x(2 + k), t + k * d, d);
+      t += 4 * d;
+      if (v < 3) {
+        tl.to(V.g, { attr: { transform: pos(L8.x(5) + 34, (LY + YV) / 2) }, duration: 0.12, ease: 'none' }, t).to(V.g, { attr: { transform: pos(L8.x(5), YV) }, duration: 0.12, ease: 'none' }, t + 0.12)
+          .to(V.g, { attr: { transform: pos(L8.x(2), YV) }, duration: 0.4, ease: 'none' }, t + 0.24).to(V.g, { attr: { transform: pos(L8.x(2) - 34, (LY + YV) / 2) }, duration: 0.12, ease: 'none' }, t + 0.64);
+        t += 0.76;
       }
-      costos(i);
-    };
-    K.pasos(root, [0, 1, 2, 3], (t, now) => {
-      ctx.clearRect(0, 0, W, H);
-      const i = Math.round(t); ctx.globalAlpha = clamp(1 - 2 * Math.abs(t - i), 0.02, 1); escena(i, now || 0); ctx.globalAlpha = 1;
-    }, { ms: 900 });
+    }
+    visita(6, L8.x(6), t, 0.3); visita(7, L8.x(7), t + 0.3, 0.3); tl.to(V.g, { attr: { transform: pos(L8.x(7) + 76) }, duration: 0.4, ease: 'power2.out' }, t + 0.6); paso(4);
+
+    // s5: las vueltas se despliegan una al lado de la otra
+    head.a(tl, 5, at); tl.to([V.g, marco, pista, rein, ...cuenta.items], { opacity: 0, duration: 0.4 }, at);
+    const destino = i => (i < 6 ? i : i < 8 ? i + 12 : i - 2);
+    B.forEach((b, i) => {
+      if (i > 7) { const c = 2 + i % 4, vv = Math.floor((i - 8) / 4); tl.set(b.g, { attr: { transform: tr(L8.x(c), Y) } }, at + 0.3).set(b.r, { attr: { fill: b.col } }, at + 0.3).set(b.a, { opacity: 0 }, at + 0.3).set(b.b, { opacity: 1 }, at + 0.3)
+        .to(b.g, { opacity: 1, duration: 0.2 }, at + 0.5).to(b.g, { attr: { transform: tr(L20.x(destino(i)), Y) }, duration: 1.1 }, at + 0.6 + vv * 0.18); }
+      else tl.to(b.g, { attr: { transform: tr(L20.x(destino(i)), Y) }, duration: 1.1 }, at + 0.6).to(b.r, { attr: { x: -20, width: 40 }, duration: 0.9 }, at + 0.6);
+    });
+    tl.to(grupos, { opacity: 1, duration: 0.5 }, at + 1.9); barra('L4', at + 1.9); paso(5);
+
+    // s6: las dos comparaciones
+    head.a(tl, 6, at); tl.to(barras.G20[0].g, { opacity: 0.3, duration: 0.5 }, at + 0.4).to(barras.G8[1].g, { opacity: 0.3, duration: 0.5 }, at + 0.4)
+      .to(igual[0], { opacity: 1, duration: 0.5 }, at + 0.7).to(igual[1], { opacity: 1, duration: 0.5 }, at + 1.1); paso(6);
+    A.pasos(root, tl);
   });
 
-  // ============================================================ tokens: de las notas a la secuencia
+  // ============================================================ tokens: cada nota se desarma en fichas
   // comienzo real del primer fragmento de test, en el orden en que lo lee el modelo
-  K.register('tokens', root => {
-    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
-    const NOM = ['do', 'do♯', 're', 're♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'];
-    const nota = p => NOM[p % 12] + ' ' + (Math.floor(p / 12) - 1);
+  figura('tokens', 480, (root, S) => {
+    const NOM = ['do', 'do♯', 're', 're♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'], nota = p => NOM[p % 12] + ' ' + (Math.floor(p / 12) - 1);
     const N = [{ p: 57, v: 66, d: 0.38, t: 0 }, { p: 69, v: 66, d: 0.38, t: 0 }, { p: 76, v: 76, d: 0.40, t: 0.38 }, { p: 57, v: 60, d: 0.38, t: 0.48 }];
     const COLT = { p: C.coralD, v: '#b98500', d: C.teal, t: C.blue }, TOK = []; let previo = 0;
-    N.forEach((n, i) => {
-      if (n.t > previo) TOK.push({ k: 't', i, s: '+' + num(n.t - previo, 2) + ' s' }); previo = n.t;
-      TOK.push({ k: 'p', i, s: nota(n.p) }, { k: 'v', i, s: 'int. ' + n.v }, { k: 'd', i, s: num(n.d, 2) + ' s' });
+    N.forEach((n, i) => { if (n.t > previo) TOK.push({ k: 't', i, s: '+' + num(n.t - previo, 2), de: previo, a: n.t }); previo = n.t; TOK.push({ k: 'p', i, s: nota(n.p) }, { k: 'v', i, s: String(n.v) }, { k: 'd', i, s: num(n.d, 2) }); });
+    const X = 100, PW = 950, PY = 64, PH = 200, xt = t => X + PW * t / 0.95, yp = p => PY + PH - 26 - (p - 55) * 7, TW = 62, G = 9, SY = 348, xs = i => (1100 - TOK.length * TW - (TOK.length - 1) * G) / 2 + i * (TW + G) + TW / 2;
+    const head = titulos(S, ['Esto es lo que toca el pianista. El modelo necesita leerlo como una fila de fichas', 'Primera ficha: qué tecla se toca', 'Segunda: con cuánta fuerza', 'Tercera: cuánto tiempo suena', 'Otra nota al mismo tiempo: otras tres fichas, y ninguna de tiempo', 'Ahora hay que avanzar: una ficha dice cuántos segundos', 'Y sigue la nota que toca ahí', 'La cuarta llega una décima después', 'Entrenar es tapar la próxima ficha y pedirle que la adivine con las anteriores']);
+    el('rect', { x: X, y: PY, width: PW, height: PH, rx: 8, fill: '#fafafc', stroke: C.grid }, S);
+    for (let i = 0; i < 10; i++) { linea(S, xt(i / 10), PY, xt(i / 10), PY + PH, C.grid); A.texto(S, num(i / 10, 1) + ' s', xt(i / 10), PY + PH + 24, { size: 16, color: C.grey2, anchor: 'middle' }); }
+    const M = N.map(n => {
+      const g = el('g', {}, S), w = xt(n.t + n.d) - xt(n.t);
+      const base = el('rect', { x: xt(n.t), y: yp(n.p) - 12, width: w - 3, height: 24, rx: 6, fill: C.grey, 'fill-opacity': 0.22 }, g);
+      const r = oculto(el('rect', { x: xt(n.t), y: yp(n.p) - 12, width: 14, height: 24, rx: 6, fill: C.coralD, 'fill-opacity': 0.35 }, g));
+      const s = oculto(A.texto(g, nota(n.p), xt(n.t) + 10, yp(n.p) + 6, { size: 16, weight: '700', color: C.navy }));
+      return { g, base, r, s, w: w - 3, n };
     });
-    const EXP = { t: 'Tiempo: cuánto hay que avanzar hasta la próxima nota. Si dos notas suenan juntas, este token no aparece.', p: 'Altura: qué tecla se toca.', v: 'Intensidad: con cuánta fuerza, en la escala MIDI.', d: 'Duración: cuánto queda sonando, con el pedal incluido.' };
-    const X = 90, PW = 940, PY = 30, PH = 190, xt = t => X + PW * t / 0.95, yp = p => PY + PH - 18 - (p - 55) * 7;
-    K.pasos(root, TOK.map((_, i) => i), t => {
-      const m = Math.round(t), T = TOK[m];
-      ctx.clearRect(0, 0, W, H);
-      caja(ctx, X, PY, PW, PH, { r: 6, fill: '#fafafc', stroke: C.grid, lw: 1 });
-      for (let s = 0; s <= 0.9; s += 0.1) { linea(ctx, xt(s), PY, xt(s), PY + PH, C.grid, 1); text(ctx, num(s, 1) + ' s', xt(s), PY + PH + 18, { color: C.grey2, size: 12.5, align: 'center' }); }
-      N.forEach((n, i) => {
-        const hechos = TOK.slice(0, m + 1).filter(q => q.i === i).map(q => q.k); if (!hechos.includes('p')) return;
-        const w = hechos.includes('d') ? xt(n.t + n.d) - xt(n.t) : 14, o = hechos.includes('v') ? 0.25 + n.v / 127 : 0.25;
-        caja(ctx, xt(n.t), yp(n.p) - 10, w, 20, { r: 4, fill: alfa(C.blue, o), stroke: i === T.i ? COLT[T.k] : C.blue, lw: i === T.i ? 2.5 : 1 });
-        text(ctx, nota(n.p), xt(n.t) - 6, yp(n.p) + 5, { color: C.navy, size: 12.5, weight: '600', align: 'right' });
-      });
-      if (T.k === 't') { const a = N[T.i - 1].t, b = N[T.i].t; flecha(ctx, [[xt(a), PY + PH - 6], [xt(b), PY + PH - 6]], COLT.t, { lw: 3 }); }
-      const w = 66, g = 6, x1 = (W - TOK.length * w - (TOK.length - 1) * g) / 2;
-      TOK.forEach((q, i) => {
-        const x = x1 + i * (w + g), on = i <= m;
-        caja(ctx, x, 272, w, 44, { r: 8, fill: on ? alfa(COLT[q.k], i === m ? 1 : 0.16) : '#fff', stroke: on ? COLT[q.k] : C.grid, lw: 1.5 });
-        text(ctx, on ? q.s : '?', x + w / 2, 299, { color: !on ? C.grey : i === m ? '#fff' : COLT[q.k], size: 13, weight: '600', align: 'center' });
-      });
-      caja(ctx, X, 342, PW, 58, { r: 10, fill: C.light });
-      text(ctx, EXP[T.k], X + 18, 376, { color: C.navy, size: 15 });
-    }, { ms: 700, max: 600 });
+    TOK.forEach((_, i) => el('rect', { x: xs(i) - TW / 2, y: SY - 24, width: TW, height: 48, rx: 9, fill: '#fff', stroke: C.grid, 'stroke-width': 1.5 }, S));
+    const arcos = oculto(el('g', {}, S)), u = TOK.length - 1;
+    const pa = TOK.slice(0, u).map((_, i) => { const p = A.flecha(arcos, `M${xs(i)},${SY + 28} Q${(xs(i) + xs(u)) / 2},${SY + 44 + (u - i) * 5.4} ${xs(u)},${SY + 30}`, C.blue, { lw: 1.6, punta: false }); p.setAttribute('stroke-opacity', 0.5); p.setAttribute('stroke-dasharray', '1 1'); p.setAttribute('stroke-dashoffset', 1); return p; });
+    const F = TOK.map(q => { const g = oculto(el('g', {}, S)); el('rect', { x: -TW / 2, y: -24, width: TW, height: 48, rx: 9, fill: COLT[q.k] }, g); A.texto(g, q.s, 0, 6, { size: 17, weight: '700', color: '#fff', anchor: 'middle' }); return g; });
+    const tapa = oculto(el('g', {}, S)); el('rect', { x: xs(u) - TW / 2, y: SY - 24, width: TW, height: 48, rx: 9, fill: C.navy }, tapa); A.texto(tapa, '?', xs(u), SY + 9, { size: 26, weight: '700', color: '#fff', anchor: 'middle' });
+    const ley = el('g', {}, S); let lx = 100;
+    [['p', 'altura'], ['v', 'fuerza (0 a 127)'], ['d', 'duración (s)'], ['t', 'espera (s)']].forEach(([k, s]) => { el('rect', { x: lx, y: 443, width: 16, height: 16, rx: 4, fill: COLT[k] }, ley); lx += 26 + A.texto(ley, s, lx + 24, 457, { size: 17, color: C.navy }).ancho + 32; });
+    const flecha = TOK.map(q => q.k === 't' ? oculto(A.flecha(S, [[xt(q.de), PY + PH - 9], [xt(q.a) - 4, PY + PH - 9]], C.blue, { lw: 3.5 })) : null);
+
+    const tl = nueva(); tl.addLabel('s0', 0); let at = 0;
+    const pone = (i, t) => {
+      const q = TOK[i], m = M[q.i], n = m.n, x0 = q.k === 't' ? (xt(q.de) + xt(q.a)) / 2 : q.k === 'd' ? xt(n.t) + m.w : xt(n.t) + 20, y0 = q.k === 't' ? PY + PH - 9 : yp(n.p);
+      if (q.k === 'p') tl.to(m.base, { opacity: 0, duration: 0.3 }, t).to([m.r, m.s], { opacity: 1, duration: 0.3 }, t).to(m.r, { attr: { width: 52 }, duration: 0.4, ease: 'back.out(2)' }, t);
+      if (q.k === 'v') tl.to(m.r, { attr: { 'fill-opacity': 0.25 + n.v / 170, y: yp(n.p) - 16, height: 32 }, duration: 0.25 }, t).to(m.r, { attr: { y: yp(n.p) - 12, height: 24 }, duration: 0.5, ease: 'back.out(3)' }, t + 0.25);
+      if (q.k === 'd') tl.to(m.r, { attr: { width: m.w }, duration: 0.7 }, t);
+      if (q.k === 't') { tl.set(flecha[i], { opacity: 1 }, t); A.trazar(tl, flecha[i], t, 0.6); }
+      const t1 = t + (q.k === 'd' || q.k === 't' ? 0.5 : 0.25);
+      tl.fromTo(F[i], { opacity: 0, attr: { transform: tr(x0, y0, 0.4) } }, { opacity: 1, attr: { transform: tr((x0 + xs(i)) / 2, Math.min(y0 + 40, 250), 1.12) }, duration: 0.45, ease: 'sine.out', immediateRender: false }, t1)
+        .to(F[i], { attr: { transform: tr(xs(i), SY, 1) }, duration: 0.5, ease: 'back.out(1.4)' }, t1 + 0.45);
+    };
+    [[0], [1], [2], [3, 4, 5], [6], [7, 8, 9], [10, 11, 12, 13]].forEach((g, n) => { head.a(tl, n + 1, at); g.forEach((i, j) => pone(i, at + 0.5 + j * 0.65)); at = tl.duration(); tl.addLabel('s' + (n + 1), at); });
+    head.a(tl, 8, at);
+    tl.to(F[u], { opacity: 0, duration: 0.3 }, at + 0.5).to(tapa, { opacity: 1, duration: 0.3 }, at + 0.6).to(M[3].r, { attr: { width: 52 }, duration: 0.6 }, at + 0.5)
+      .to(arcos, { opacity: 1, duration: 0.1 }, at + 0.9).to(pa, { attr: { 'stroke-dashoffset': 0 }, duration: 0.8, stagger: 0.04, ease: 'power1.out' }, at + 0.9);
+    tl.addLabel('s8', tl.duration());
+    A.pasos(root, tl);
   });
 
   // ============================================================ escucha: rollo de piano sincronizado con el audio
   K.register('escucha', root => {
-    const { ctx, W, H } = setupCanvas(root.querySelector('canvas')), cv = root.querySelector('canvas');
-    let f = '0', m = 'L4', falla = false; const PRE = 8, LEN = 48, X = 46, PW = W - X - 16, PY = 48, PH = H - PY - 34;
-    const id = () => 'p00' + f + '_' + m, aud = () => root.querySelector('audio[data-id="' + id() + '"]');
-    const xt = t => X + PW * t / LEN, yp = p => PY + PH - (p - 21) / 87 * PH;
+    const cv = root.querySelector('canvas'), { ctx, W, H } = K.setupCanvas(cv), { caja, text } = K;
+    let f = '0', m = 'L4', falla = false, viva = 0, entra = 0, mezcla = 1, antes = null; const PRE = 8, LEN = 48, X = 52, PW = W - X - 14, PY = 48, PH = H - PY - 34, KH = PH / 88;
+    const NEGRA = [1, 3, 6, 8, 10], id = () => 'p00' + f + '_' + m, aud = () => root.querySelector('audio[data-id="' + id() + '"]');
+    const xt = t => X + PW * t / LEN, yp = p => PY + PH - (p - 21 + 0.5) * KH;
     const fin = () => { const n = D.notas[id()]; return Math.min(LEN, n[n.length - 1][0] + 2.5); };
-    const b = K.bar(root);
-    const btn = K.iconButton(b, K.ICON_PLAY, 'Reproducir', () => { const a = aud(); if (a.paused) { if (a.ended) a.currentTime = 0; toca(a); } else a.pause(); });
+    const b = K.bar(root), btn = K.iconButton(b, K.ICON_PLAY, 'Reproducir', () => { const a = aud(); if (a.paused) { if (a.ended) a.currentTime = 0; toca(a); } else a.pause(); });
     const toca = a => { falla = false; const p = a.play(); if (p) p.catch(e => { if (e.name !== 'AbortError') falla = true; }); };
     const cambia = g => {                       // cambiar de modelo no corta la reproducción: sigue en el mismo segundo
-      const a = aud(), sonando = !a.paused, t = a.currentTime, frag = f; a.pause(); g(); const c = aud();
+      const a = aud(), sonando = !a.paused, t = a.currentTime, frag = f; antes = { id: id(), m }; mezcla = 0; a.pause(); g(); const c = aud();
       c.currentTime = frag === f ? Math.min(t, fin() - 0.1) : 0; if (sonando) toca(c);
     };
-    K.opciones(b, [['0', 'Fragmento 1'], ['1', 'Fragmento 2'], ['2', 'Fragmento 3'], ['3', 'Fragmento 4']], f, v => cambia(() => { f = v; }));
-    K.opciones(b, [['G8', 'G8 · 8 capas'], ['L4', 'L4 · en bucle'], ['G20', 'G20 · 20 capas']], m, v => cambia(() => { m = v; }));
-    const r = K.readout(b);
-    cv.style.cursor = 'pointer';
+    K.opciones(b, [['0', 'Fragmento 1'], ['1', 'Fragmento 2'], ['2', 'Fragmento 3'], ['3', 'Fragmento 4']], f, v => { if (v !== f) cambia(() => { f = v; }); });
+    K.opciones(b, [['G8', 'G8 · 8 capas'], ['L4', 'L4 · en bucle'], ['G20', 'G20 · 20 capas']], m, v => { if (v !== m) cambia(() => { m = v; }); });
+    const r = K.readout(b); cv.style.cursor = 'pointer';
     cv.addEventListener('click', ev => { const q = cv.getBoundingClientRect(), t = ((ev.clientX - q.left) / q.width * W - X) / PW * LEN; aud().currentTime = clamp(t, 0, fin() - 0.1); });
-    K.frame(root, () => {
-      const a = aud(), t = a.currentTime; let icono = a.paused ? 'Reproducir' : 'Pausar';
-      if (btn.title !== icono) { btn.innerHTML = a.paused ? K.ICON_PLAY : K.ICON_PAUSE; btn.title = icono; btn.setAttribute('aria-label', icono); }
-      ctx.clearRect(0, 0, W, H);
-      caja(ctx, X, PY, PW, PH, { r: 6, fill: '#fafafc' }); caja(ctx, X, PY, xt(PRE) - X, PH, { r: 6, fill: '#eef0f5' });
-      for (let p = 24; p <= 108; p += 12) { linea(ctx, X, yp(p), X + PW, yp(p), C.grid); text(ctx, 'do ' + (p / 12 - 1), X - 6, yp(p) + 4, { color: C.grey2, size: 12, align: 'right' }); }
-      for (let s = 0; s <= 48; s += 8) text(ctx, s + ' s', clamp(xt(s), X + 8, W - 22), H - 12, { color: C.grey2, size: 12.5, align: 'center' });
-      text(ctx, 'pianista', X + (xt(PRE) - X) / 2, 34, { color: C.grey2, size: 14.5, weight: '600', align: 'center' });
-      text(ctx, 'continuación de ' + m, xt(PRE) + 12, 34, { color: COL[m], size: 14.5, weight: '700' });
-      for (const [on, d, p, v] of D.notas[id()]) {
-        const suena = t > 0 && t >= on && t < on + d, c = on < PRE ? C.grey2 : COL[m];
-        caja(ctx, xt(on), yp(p) - 2.5, Math.max(2.5, Math.min(xt(on + d), X + PW) - xt(on)), suena ? 7 : 5, { r: 2, fill: suena ? C.red : alfa(c, 0.3 + 0.7 * v / 127) });
+    function notas(quien, mod, t, op, teclas) {
+      for (const [on, d, p, v] of D.notas[quien]) {
+        const x = xt(on); if (x > X + PW * entra) continue;
+        const suena = t > 0 && t >= on && t < on + d, c = on < PRE ? C.grey2 : COL[mod], y = yp(p), w = Math.max(3, Math.min(xt(on + d), X + PW) - x);
+        const base = 0.35 + 0.65 * v / 127, a = on > t ? base * (1 - 0.62 * viva) : base;       // al sonar, lo que falta queda atenuado
+        if (suena) { ctx.shadowColor = C.red; ctx.shadowBlur = 26; }
+        caja(ctx, x, y - (suena ? 4 : 2.5), w, suena ? 8 : 5, { r: 2.5, fill: suena ? C.red : alfa(c, a * op) }); ctx.shadowBlur = 0;
+        const e = (t - on) / 0.45;
+        if (t > 0 && e >= 0 && e < 1) { ctx.strokeStyle = alfa(C.red, 0.6 * (1 - e) * op); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 4 + 18 * ease(e), 0, 2 * Math.PI); ctx.stroke(); }
+        if (suena && teclas) teclas.add(p);
       }
-      linea(ctx, xt(PRE), PY - 6, xt(PRE), PY + PH, C.navy, 1.5, [5, 4]);
-      linea(ctx, xt(t), PY, xt(t), PY + PH, C.red, 2);
+    }
+    if (A.reducido()) entra = 1;
+    K.frame(root, (now, dt) => {
+      const a = aud(), t = a.currentTime, icono = a.paused ? 'Reproducir' : 'Pausar'; if (btn.title !== icono) { btn.innerHTML = a.paused ? K.ICON_PLAY : K.ICON_PAUSE; btn.title = icono; btn.setAttribute('aria-label', icono); }
+      entra = Math.min(1, entra + dt / 1600); mezcla = Math.min(1, mezcla + dt / 450); viva += ((t > 0 && !a.ended ? 1 : 0) - viva) * (1 - Math.exp(-dt / 200));
+      ctx.clearRect(0, 0, W, H);
+      caja(ctx, X, PY, PW, PH, { r: 0, fill: '#fafafc' }); caja(ctx, X, PY, xt(PRE) - X, PH, { r: 0, fill: '#eef0f5' });
+      for (let p = 24; p <= 108; p += 12) caja(ctx, X, yp(p) - KH / 2, PW, 1, { r: 0, fill: C.grid });
+      for (let s = 0; s <= 48; s += 8) text(ctx, s + ' s', clamp(xt(s), X + 8, W - 22), H - 10, { color: C.grey2, size: 15, align: 'center' });
+      text(ctx, 'pianista', X + (xt(PRE) - X) / 2, 32, { color: C.grey2, size: 17, weight: '600', align: 'center' });
+      text(ctx, 'de acá en más toca ' + m, xt(PRE) + 12, 32, { color: COL[m], size: 17, weight: '700' });
+      const teclas = new Set(); if (mezcla < 1 && antes) notas(antes.id, antes.m, 0, 1 - mezcla); notas(id(), m, t, mezcla, teclas);
+      caja(ctx, 4, PY, X - 8, PH, { r: 0, fill: '#fff', stroke: C.grid, lw: 1 });                 // teclado
+      for (let p = 21; p <= 108; p++) { const n = NEGRA.includes(p % 12), y = yp(p) - KH / 2, on = teclas.has(p);
+        if (!n && (p % 12 === 0 || p % 12 === 5)) caja(ctx, 4, y + KH, X - 8, 0.8, { r: 0, fill: '#c9ccd6' });
+        if (n || on) caja(ctx, 4, y, n ? 26 : X - 8, KH, { r: 0.5, fill: on ? C.red : C.navy }); }
+      ctx.strokeStyle = C.navy; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(xt(PRE), PY - 6); ctx.lineTo(xt(PRE), PY + PH); ctx.stroke(); ctx.setLineDash([]);
+      const xc = xt(t); if (t > 0) { const g = ctx.createLinearGradient(xc - 60, 0, xc, 0); g.addColorStop(0, alfa(C.red, 0)); g.addColorStop(1, alfa(C.red, 0.16)); ctx.fillStyle = g; ctx.fillRect(Math.max(X, xc - 60), PY, xc - Math.max(X, xc - 60), PH); }
+      caja(ctx, xc - 1, PY, 2, PH, { r: 0, fill: C.red });
       r.textContent = falla ? 'El navegador no pudo reproducir el audio' : num(Math.min(t, fin()), 0) + ' s de ' + num(fin(), 0) + ' s';
     });
     root.querySelectorAll('audio').forEach(a => a.addEventListener('play', () => document.querySelectorAll('audio').forEach(o => { if (o !== a) o.pause(); })));
@@ -147,94 +228,107 @@
   });
 
   // ============================================================ recupera: dónde queda L4 entre G8 y G20
-  K.register('recupera', root => {
-    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
-    const X = 270, PW = 560, NOM = { pre: ['Preentrenamiento', 'piano de todos los géneros'], ft: ['Ajuste a jazz', 'desde el preentrenamiento'], scr: ['Sólo jazz, desde cero', 'descriptivo'] };
-    let u = 0; const x = v => X + PW * v;
-    root._entrar = () => { u = 0; };
-    K.frame(root, (now, dt) => {
-      u = Math.min(1, u + dt / 1400); const e = ease(u);
-      ctx.clearRect(0, 0, W, H);
-      caja(ctx, x(0.36), 62, PW * 0.17, 288, { r: 6, fill: alfa(C.teal, 0.12) });
-      text(ctx, 'referencia en texto', x(0.445), 368, { color: C.teal, size: 13, weight: '600', align: 'center' });
-      text(ctx, 'G8 (0 %)', x(0), 40, { color: COL.G8, size: 15, weight: '700', align: 'center' });
-      text(ctx, 'G20 (100 %)', x(1), 40, { color: COL.G20, size: 15, weight: '700', align: 'center' });
-      text(ctx, 'bits por nota', 1060, 40, { color: C.grey2, size: 13, align: 'right' });
-      D.rec.forEach((q, i) => {
-        const y = 118 + i * 90, op = q.id === 'scr' ? 0.6 : 1, r = q.rho * e;
-        text(ctx, NOM[q.id][0], 24, y - 2, { color: C.navy, size: 15, weight: '600' }); text(ctx, NOM[q.id][1], 24, y + 18, { color: C.grey2, size: 13 });
-        linea(ctx, x(0), y, x(1), y, C.grid, 6); linea(ctx, x(0), y, x(r), y, alfa(COL.L4, op), 6);
-        dot(ctx, x(0), y, COL.G8, 8); dot(ctx, x(1), y, COL.G20, 8);
-        if (u === 1) { linea(ctx, x(q.lo), y - 13, x(q.lo), y + 13, C.navy, 2); linea(ctx, x(q.hi), y - 13, x(q.hi), y + 13, C.navy, 2); linea(ctx, x(q.lo), y, x(q.hi), y, C.navy, 2); }
-        dot(ctx, x(r), y, alfa(COL.L4, op), 10);
-        text(ctx, 'L4: ' + num(r * 100, 0) + ' %', x(r), y - 21, { color: COL.L4, size: 16, weight: '700', align: 'center' });
-        ['G8', 'L4', 'G20'].forEach((a, j) => text(ctx, a + '  ' + num(q.bpn[a], 2), 1060, y - 18 + j * 20, { color: COL[a], size: 13.5, weight: '600', align: 'right' }));
-      });
-      caja(ctx, 24, 384, W - 48, 36, { r: 9, fill: C.light });
-      text(ctx, 'Las marcas negras son el intervalo del 95 %. Menos bits por nota es mejor.', W / 2, 407, { color: C.navy, size: 14, align: 'center' });
+  figura('recupera', 450, (root, S) => {
+    const X = 330, PW = 640, x = v => X + PW * v, NOM = { pre: ['Piano de todo tipo', 'el preentrenamiento'], ft: ['Jazz', 'después del ajuste'], scr: ['Sólo jazz, desde cero', 'G8 con una sola semilla'] }, YF = { pre: 130, ft: 245, scr: 360 };
+    const head = titulos(S, ['En jazz, G20 gasta 0,26 bits menos por nota que G8. Esa es la distancia a recorrer', 'L4 pesa lo mismo que G8. ¿Hasta dónde llega sólo por repetir?', 'Recorre el 61 % del camino', 'Con piano de todo tipo llega a la mitad; entrenando sólo con jazz, al 54 %', 'Para comparar: lo que se esperaría en modelos de texto de este tamaño']);
+    const banda = oculto(el('g', {}, S)); el('rect', { x: x(0.36), y: 78, width: PW * 0.17, height: 326, rx: 8, fill: C.teal, 'fill-opacity': 0.14 }, banda); A.texto(banda, 'en texto', x(0.445), 430, { size: 17, weight: '600', color: C.teal, anchor: 'middle' });
+    const F = {};
+    D.rec.forEach(q => {
+      const g = el('g', { transform: tr(0, YF[q.id]) }, S); if (q.id !== 'ft') oculto(g);
+      A.texto(g, NOM[q.id][0], 20, 0, { size: 19, weight: '600', color: C.navy }); A.texto(g, NOM[q.id][1], 20, 24, { size: 16, color: C.grey2 });
+      linea(g, x(0), 0, x(1), 0, C.grid, 8); const br = el('line', { x1: x(0), y1: 0, x2: x(0), y2: 0, stroke: COL.L4, 'stroke-width': 8, 'stroke-linecap': 'round' }, g); oculto(br);
+      [['G8', 0], ['G20', 1]].forEach(([a, v]) => { el('circle', { cx: x(v), cy: 0, r: 11, fill: COL[a], stroke: '#fff', 'stroke-width': 2 }, g); A.texto(g, a, x(v), -22, { size: 18, weight: '700', color: COL[a], anchor: 'middle' }); A.texto(g, num(q.bpn[a], 2), x(v), 36, { size: 17, color: COL[a], anchor: 'middle' }); });
+      const ic = oculto(el('g', {}, g)); [q.lo, q.hi].forEach(v => linea(ic, x(v), -15, x(v), 15, C.navy, 2)); linea(ic, x(q.lo), 0, x(q.hi), 0, C.navy, 2);
+      const p = oculto(el('g', { transform: tr(x(0), 0) }, g)); el('circle', { cx: 0, cy: 0, r: 13, fill: COL.L4, stroke: '#fff', 'stroke-width': 2.5 }, p);
+      const b = A.texto(p, num(q.bpn.L4, 2), 0, 38, { size: 17, weight: '600', color: COL.L4, anchor: 'middle' });
+      const n = A.texto(p, 'L4', 0, -22, { size: 18, weight: '700', color: COL.L4, anchor: 'middle' }), pc = oculto(el('text', { x: 0, y: -22, 'text-anchor': 'middle', 'font-size': 23, 'font-weight': 700, fill: COL.L4 }, p)); pc.textContent = '0 %';
+      F[q.id] = { g, br, ic, p, n, pc, b, q };
     });
+    const nota = oculto(A.texto(S, 'las marcas finas son el intervalo del 95 %', 20, 430, { size: 16, color: C.grey2 }));
+    const tl = nueva(); tl.addLabel('s0', 0); let at = 0; const paso = n => { at = tl.duration(); tl.addLabel('s' + n, at); };
+    const mide = (o, t, d) => { tl.to(o.n, { opacity: 0, duration: 0.25 }, t).to([o.pc, o.br], { opacity: 1, duration: 0.25 }, t + 0.1).to(o.br, { attr: { x2: x(o.q.rho) }, duration: d }, t + 0.1); contar(tl, o.pc, 0, o.q.rho * 100, v => num(v, 0) + ' %', t + 0.1, d); tl.to(o.ic, { opacity: 1, duration: 0.4 }, t + d); };
+    head.a(tl, 1, at); tl.to(F.ft.p, { opacity: 1, duration: 0.3 }, at + 0.5).to(F.ft.p, { attr: { transform: tr(x(F.ft.q.rho), 0) }, duration: 1.6, ease: 'power3.out' }, at + 0.8); paso(1);
+    head.a(tl, 2, at); mide(F.ft, at + 0.5, 1.1); tl.to(nota, { opacity: 1, duration: 0.4 }, at + 1.7); paso(2);
+    head.a(tl, 3, at); ['pre', 'scr'].forEach((k, i) => { const o = F[k], t = at + 0.5 + i * 0.5; tl.to(o.g, { opacity: 1, duration: 0.5 }, t).to(o.p, { opacity: 1, duration: 0.3 }, t + 0.3).to(o.p, { attr: { transform: tr(x(o.q.rho), 0) }, duration: 1.1 }, t + 0.5); mide(o, t + 0.5, 1.1); }); paso(3);
+    head.a(tl, 4, at); tl.to(banda, { opacity: 1, duration: 0.8 }, at + 0.5); paso(4);
+    A.pasos(root, tl);
   });
 
   // ============================================================ vueltas: bits por nota según la cantidad de vueltas
-  K.register('vueltas', root => {
-    const { ctx, W, H } = setupCanvas(root.querySelector('canvas'));
-    const R = D.Lr.map(q => q[0]), X = 80, PW = 770, PY = 30, PH = 330, mapa = o => Object.fromEntries(o), Lr = mapa(D.Lr), L4 = mapa(D.L4);
-    const RANGO = { Lr: [11.85, 12.42, 0.1], ambos: [11.8, 14.2, 0.5] }; let modo = 'Lr', lo = RANGO.Lr[0], hi = RANGO.Lr[1], sel = 4, o = 0;
-    const ft = D.rec.find(q => q.id === 'ft').bpn, xr = r => X + 30 + (PW - 60) * R.indexOf(r) / (R.length - 1), y = v => PY + PH - PH * (v - lo) / (hi - lo);
-    const b = K.bar(root);
-    K.opciones(b, [['Lr', 'Sólo Lr'], ['ambos', 'Lr y L4']], modo, v => { modo = v; });
-    K.choice(b, 'Vueltas', R, sel, String, v => { sel = v; });
-    const curva = (d, c) => { ctx.strokeStyle = c; ctx.lineWidth = 3; ctx.beginPath(); d.forEach(([r, v], i) => ctx[i ? 'lineTo' : 'moveTo'](xr(r), y(v))); ctx.stroke(); d.forEach(([r, v]) => dot(ctx, xr(r), y(v), c, r === sel ? 9 : 5)); };
-    K.frame(root, (now, dt) => {
-      const k = 1 - Math.exp(-dt / 140), M = RANGO[modo]; lo += (M[0] - lo) * k; hi += (M[1] - hi) * k; o += ((modo === 'ambos') - o) * k;
-      ctx.clearRect(0, 0, W, H);
-      for (let v = Math.ceil(M[0] / M[2] - 1e-6) * M[2]; v <= M[1]; v += M[2]) { const yy = y(v); if (yy < PY - 4 || yy > PY + PH + 4) continue; linea(ctx, X, yy, X + PW, yy, C.grid); text(ctx, num(v, 1), X - 8, yy + 4, { color: C.grey2, size: 13, align: 'right' }); }
-      R.forEach(r => text(ctx, String(r), xr(r), PY + PH + 22, { color: r === sel ? C.navy : C.grey2, size: 14, weight: r === sel ? '700' : '400', align: 'center' }));
-      text(ctx, 'vueltas del núcleo al evaluar', X + PW / 2, H - 16, { color: C.navy, size: 14, weight: '600', align: 'center' });
-      text(ctx, 'bits por nota', X - 56, 18, { color: C.grey2, size: 13 });
-      linea(ctx, xr(sel), PY, xr(sel), PY + PH, C.grey, 1, [4, 4]);
-      ['G8', 'G20'].forEach(a => { linea(ctx, X, y(ft[a]), X + PW, y(ft[a]), COL[a], 1.8, [8, 5]); text(ctx, a, X + PW - 4, y(ft[a]) + (a === 'G20' ? 17 : -7), { color: COL[a], size: 13.5, weight: '700', align: 'right' }); });
-      if (o > 0.02) { ctx.globalAlpha = o; curva(D.L4, COL.L4); ctx.globalAlpha = 1; }
-      curva(D.Lr, COL.Lr);
-      const xx = 880; caja(ctx, xx, PY, 200, o > 0.5 ? 200 : 104, { r: 10, fill: C.light });
-      text(ctx, 'Lr · vueltas al azar', xx + 16, PY + 30, { color: COL.Lr, size: 14, weight: '700' });
-      text(ctx, num(Lr[sel], 3), xx + 16, PY + 62, { color: C.navy, size: 23, weight: '700' });
-      text(ctx, 'con ' + sel + (sel === 1 ? ' vuelta' : ' vueltas'), xx + 16, PY + 86, { color: C.grey2, size: 13 });
-      if (o > 0.5) { text(ctx, 'L4 · siempre 4', xx + 16, PY + 128, { color: COL.L4, size: 14, weight: '700' }); text(ctx, L4[sel] ? num(L4[sel], 3) : 'no medido', xx + 16, PY + 160, { color: C.navy, size: L4[sel] ? 23 : 16, weight: '700' }); }
+  figura('vueltas', 480, (root, S) => {
+    const R = D.Lr.map(q => q[0]), X = 76, PW = 984, PY = 70, PH = 320, ft = D.rec.find(q => q.id === 'ft').bpn, Lr = Object.fromEntries(D.Lr), L4 = Object.fromEntries(D.L4);
+    const xr = r => X + 40 + (PW - 80) * R.indexOf(r) / (R.length - 1), RG = [[11.85, 12.45, 0.1], [11.7, 14.2, 0.5]], y = (v, g) => PY + PH - PH * (v - RG[g][0]) / (RG[g][1] - RG[g][0]);
+    const camino = (d, g) => 'M' + d.map(([r, v]) => xr(r).toFixed(1) + ',' + y(v, g).toFixed(1)).join(' L');
+    const head = titulos(S, ['La vara: los bits por nota de G8 y de G20. Más abajo es mejor', 'Lr entrenó con una cantidad de vueltas al azar, y cada vuelta le suma', 'Con dos ya le gana a G8. Después de seis, casi no cambia', 'L4 siempre entrenó con cuatro, y ahí es un poco mejor que Lr', 'Pero si le cambiás la cantidad, se desarma']);
+    const ejes = RG.map(([lo, hi, p], g) => { const G = el('g', {}, S); for (let v = Math.ceil(lo / p - 1e-6) * p; v <= hi + 1e-6; v += p) { linea(G, X, y(v, g), X + PW, y(v, g), C.grid); A.texto(G, num(v, 1), X - 10, y(v, g) + 6, { size: 16, color: C.grey2, anchor: 'end' }); } return G; }); oculto(ejes[1]);
+    R.forEach(r => A.texto(S, String(r), xr(r), PY + PH + 28, { size: 18, weight: '600', color: C.navy, anchor: 'middle' })); A.texto(S, 'vueltas por el núcleo', X + PW / 2, PY + PH + 58, { size: 17, color: C.grey2, anchor: 'middle' });
+    const guia = oculto(linea(S, 0, PY, 0, PY + PH, C.grey, 1.5, '4 4'));
+    const ref = ['G8', 'G20'].map(a => { const g = el('g', { transform: tr(0, y(ft[a], 0)) }, S); linea(g, X, 0, X + PW, 0, COL[a], 2.2, '9 7'); A.texto(g, a, X + PW - 4, a === 'G20' ? 22 : -10, { size: 18, weight: '700', color: COL[a], anchor: 'end' }); return { g, a }; });
+    const id = S.uid('clip'), clip = el('rect', { x: X, y: PY - 20, width: 0, height: PH + 40 }, el('clipPath', { id }, S.defs)), gl = el('g', { 'clip-path': `url(#${id})` }, S);
+    const curva = el('path', { d: camino(D.Lr, 0), fill: 'none', stroke: COL.Lr, 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, gl);
+    const pts = D.Lr.map(([r, v]) => oculto(el('circle', { cx: xr(r), cy: y(v, 0), r: 7, fill: COL.Lr, stroke: '#fff', 'stroke-width': 2 }, S)));
+    const lLr = oculto(el('g', { transform: tr(xr(1) + 18, y(Lr[1], 0) + 4) }, S)); A.texto(lLr, 'Lr', 0, 0, { size: 20, weight: '700', color: COL.Lr });
+    const dos = oculto(el('circle', { cx: xr(2), cy: y(Lr[2], 0), r: 15, fill: 'none', stroke: C.red, 'stroke-width': 3 }, S)), llano = oculto(el('g', {}, S)); const yl = y(12.034, 0) + 26; el('path', { d: `M${xr(6)},${yl - 8} v8 H${xr(24)} v-8`, fill: 'none', stroke: C.red, 'stroke-width': 2.5 }, llano);
+    const d4 = D.L4.filter(q => q[0] !== 4), i4 = D.L4.findIndex(q => q[0] === 4);
+    const ram = [D.L4.slice(0, i4 + 1).reverse(), D.L4.slice(i4)].map(d => { const p = oculto(el('path', { d: camino(d, 1), fill: 'none', stroke: COL.L4, 'stroke-width': 3.5, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, 'stroke-linejoin': 'round' }, S)); return p; });
+    const p4 = oculto(el('g', { transform: tr(xr(4), y(L4[4], 0)) }, S)); el('circle', { cx: 0, cy: 0, r: 10, fill: COL.L4, stroke: '#fff', 'stroke-width': 2 }, p4); A.texto(p4, 'L4', 0, 32, { size: 19, weight: '700', color: COL.L4, anchor: 'middle' });
+    const o4 = d4.map(([r, v]) => { const g = oculto(el('g', { transform: tr(xr(4), y(L4[4], 1), 0.4) }, S)); el('circle', { cx: 0, cy: 0, r: 8, fill: COL.L4, stroke: '#fff', 'stroke-width': 2 }, g); A.texto(g, num(v, 2), r < 4 ? 16 : 0, r < 4 ? 6 : -16, { size: 17, weight: '600', color: COL.L4, anchor: r < 4 ? 'start' : 'middle' }); return { g, r, v }; });
+
+    const tl = nueva(); tl.addLabel('s0', 0); let at = 0; const paso = n => { at = tl.duration(); tl.addLabel('s' + n, at); };
+    head.a(tl, 1, at); tl.to(clip, { attr: { width: PW + 10 }, duration: 2.4, ease: 'power1.inOut' }, at + 0.5).to(lLr, { opacity: 1, duration: 0.3 }, at + 0.8);
+    pts.forEach((p, i) => tl.fromTo(p, { opacity: 0, attr: { r: 0 } }, { opacity: 1, attr: { r: 7 }, duration: 0.4, ease: 'back.out(3)', immediateRender: false }, at + 0.8 + i * 0.2)); paso(1);
+    head.a(tl, 2, at); tl.fromTo(dos, { opacity: 0, attr: { r: 40 } }, { opacity: 1, attr: { r: 15 }, duration: 0.7, ease: 'back.out(1.6)', immediateRender: false }, at + 0.5).to(llano, { opacity: 1, duration: 0.6 }, at + 1.2); paso(2);
+    head.a(tl, 3, at); tl.to([dos, llano], { opacity: 0, duration: 0.4 }, at).fromTo(p4, { opacity: 0, attr: { transform: tr(xr(4), PY + 10) } }, { opacity: 1, attr: { transform: tr(xr(4), y(L4[4], 0)) }, duration: 0.9, ease: 'bounce.out', immediateRender: false }, at + 0.5); paso(3);
+    // s4: el eje se aleja y L4 se abre desde las cuatro vueltas
+    head.a(tl, 4, at); const z = { duration: 1.2 };
+    tl.to(ejes[0], { opacity: 0, duration: 0.5 }, at + 0.3).to(ejes[1], { opacity: 1, duration: 0.6 }, at + 0.8).to(curva, { attr: { d: camino(D.Lr, 1) }, ...z }, at + 0.3).to(p4, { attr: { transform: tr(xr(4), y(L4[4], 1)) }, ...z }, at + 0.3).to(lLr, { attr: { transform: tr(xr(1) - 6, y(Lr[1], 1) - 18) }, ...z }, at + 0.3);
+    D.Lr.forEach(([r, v], i) => tl.to(pts[i], { attr: { cy: y(v, 1), r: 5 }, ...z }, at + 0.3)); ref.forEach(q => tl.to(q.g, { attr: { transform: tr(0, y(ft[q.a], 1)) }, ...z }, at + 0.3));
+    tl.to(ram, { opacity: 1, duration: 0.1 }, at + 1.7).to(ram, { attr: { 'stroke-dashoffset': 0 }, duration: 1.1, ease: 'power2.out' }, at + 1.7);
+    o4.forEach(q => tl.to(q.g, { opacity: 1, attr: { transform: tr(xr(q.r), y(q.v, 1)) }, duration: 0.9, ease: 'back.out(1.5)' }, at + 1.7 + Math.abs(R.indexOf(q.r) - 3) * 0.15)); paso(4);
+    const P = A.pasos(root, tl);
+
+    // al pasar el puntero: valores exactos
+    const info = el('text', { x: X + PW - 10, y: PY + 24, 'text-anchor': 'end', 'font-size': 18, 'font-weight': 600, fill: C.navy }, S);
+    S.addEventListener('pointermove', ev => {
+      const q = S.getBoundingClientRect(), px = (ev.clientX - q.left) / q.width * 1100; if (P.i < 1) return;
+      const r = R.reduce((a, b) => Math.abs(xr(b) - px) < Math.abs(xr(a) - px) ? b : a); guia.setAttribute('x1', xr(r)); guia.setAttribute('x2', xr(r)); guia.style.opacity = 1;
+      info.textContent = r + (r === 1 ? ' vuelta' : ' vueltas') + ' · Lr ' + num(Lr[r], 3) + (P.i >= 3 && L4[r] && (P.i > 3 || r === 4) ? ' · L4 ' + num(L4[r], 3) : '');
     });
+    S.addEventListener('pointerleave', () => { guia.style.opacity = 0; info.textContent = ''; });
   });
 
-  // ============================================================ armonia: en qué gasta las vueltas y la prueba de H5
-  K.register('armonia', root => {
-    const { ctx, W, H } = setupCanvas(root.querySelector('canvas')), h = D.h5; let u = 0;
-    root._entrar = () => { u = 0; };
-    K.frame(root, (now, dt) => {
-      u = Math.min(1, u + dt / 900); const e = ease(u);
-      ctx.clearRect(0, 0, W, H);
-      text(ctx, 'Vueltas promedio según qué predice', 24, 34, { color: C.navy, size: 16, weight: '700' });
-      [['pitch', 'altura'], ['time', 'tiempo'], ['dur', 'duración'], ['vel', 'intensidad']].forEach(([k, s], i) => {
-        const y = 66 + i * 62, w = 290 * h.vueltas[k] / 5 * e;
-        text(ctx, s, 112, y + 23, { color: C.navy, size: 14.5, align: 'right' }); caja(ctx, 122, y, w, 34, { r: 5, fill: alfa(C.teal, 0.85) });
-        text(ctx, num(h.vueltas[k], 1), 130 + w, y + 23, { color: C.navy, size: 15, weight: '700' });
-      });
-      linea(ctx, 502, 20, 502, 320, C.grid, 1.5);
-      text(ctx, 'Efecto del movimiento armónico', 536, 34, { color: C.navy, size: 16, weight: '700' });
-      const X = 560, PW = 480, x = v => X + PW * v / 0.06, y0 = 262;
-      caja(ctx, x(0.05), 62, x(0.06) - x(0.05), y0 - 62, { r: 4, fill: alfa(C.teal, 0.14) });
-      linea(ctx, x(h.umbral), 62, x(h.umbral), y0, C.teal, 2, [6, 4]);
-      text(ctx, 'mínimo fijado antes', x(h.umbral) - 8, 80, { color: C.teal, size: 13, weight: '600', align: 'right' });
-      linea(ctx, X, y0, X + PW, y0, C.grey, 1.5);
-      for (let v = 0; v <= 0.0601; v += 0.01) text(ctx, num(v, 2), x(v), y0 + 20, { color: C.grey2, size: 12.5, align: 'center' });
-      text(ctx, 'coeficiente estandarizado', X + PW / 2, y0 + 42, { color: C.grey2, size: 13, align: 'center' });
-      h.coef.forEach((c, i) => {
-        const y = 118 + i * 46;
-        if (!i) linea(ctx, x(h.ic[0]) , y, x(h.ic[1]), y, C.coralD, 3);
-        dot(ctx, x(c * e), y, C.coralD, 8); text(ctx, 'semilla ' + (i + 1), x(0.0345), y + 5, { color: C.grey2, size: 13 });
-      });
-      caja(ctx, 24, 340, W - 48, 70, { r: 10, fill: C.light });
-      text(ctx, 'Diferencia de vueltas entre notas con mucho y con poco movimiento armónico (semilla 1)', 42, 365, { color: C.navy, size: 14.5, weight: '600' });
-      text(ctx, 'en bruto: +' + num(h.bruto, 2) + '     ·     comparando notas igual de inciertas: ' + num(h.igual, 2), 42, 392, { color: C.navy, size: 15 });
+  // ============================================================ armonia: en qué gasta las vueltas y la prueba de la hipótesis
+  figura('armonia', 430, (root, S) => {
+    const h = D.h5, head = titulos(S, ['Lr puede parar cuando su predicción deja de cambiar. ¿En qué fichas da más vueltas?', 'La altura y la espera le llevan más vueltas que la fuerza', 'Ahora la armonía. Para darlo por bueno, yo pedía que el efecto llegara a la franja verde', 'Las tres semillas quedan a mitad de camino', 'En bruto, las notas con más movimiento armónico usan 0,15 vueltas más', 'Pero entre notas igual de difíciles de predecir, la diferencia se da vuelta']);
+    const E1 = el('g', {}, S), U = 150, bx = 150;
+    const filas = [['pitch', 'altura', C.coralD], ['time', 'espera', C.blue], ['dur', 'duración', C.teal], ['vel', 'fuerza', '#b98500']].map(([k, s, c], i) => {
+      const y = 82 + i * 76, v = h.vueltas[k]; A.texto(E1, s, bx - 20, y + 32, { size: 20, weight: '600', color: C.navy, anchor: 'end' });
+      for (let j = 0; j < 5; j++) el('rect', { x: bx + j * U, y, width: U - 6, height: 46, rx: 8, fill: C.light }, E1);
+      const seg = [...Array(5)].map((_, j) => ({ r: el('rect', { x: bx + j * U, y, width: 0, height: 46, rx: 8, fill: c }, E1), w: clamp(v - j, 0, 1) * (U - 6) }));
+      return { seg, n: oculto(A.texto(E1, num(v, 1), bx + 5 * U + 16, y + 33, { size: 24, weight: '700', color: c })) };
     });
+    for (let j = 0; j < 5; j++) A.texto(E1, 'vuelta ' + (j + 1), bx + j * U + U / 2 - 3, 408, { size: 16, color: C.grey2, anchor: 'middle' });
+    // coeficientes contra el mínimo
+    const E2 = oculto(el('g', {}, S)), X = 170, PW = 820, x = v => X + PW * v / 0.06;
+    el('rect', { x: x(0.05), y: 76, width: x(0.06) - x(0.05), height: 254, rx: 6, fill: C.teal, 'fill-opacity': 0.18 }, E2); linea(E2, x(h.umbral), 76, x(h.umbral), 330, C.teal, 2.5, '7 6'); A.texto(E2, 'lo mínimo que pedía', x(h.umbral) - 12, 96, { size: 18, weight: '600', color: C.teal, anchor: 'end' });
+    linea(E2, X, 330, X + PW, 330, C.grey, 1.5); for (let v = 0; v < 0.061; v += 0.01) A.texto(E2, num(v, 2), x(v), 356, { size: 16, color: C.grey2, anchor: 'middle' }); A.texto(E2, 'efecto del movimiento armónico (coeficiente estandarizado)', X + PW / 2, 390, { size: 17, color: C.grey2, anchor: 'middle' });
+    const sem = h.coef.map((c, i) => { const y = 142 + i * 66; A.texto(E2, 'semilla ' + (i + 1), X - 20, y + 6, { size: 18, color: C.navy, anchor: 'end' }); linea(E2, X, y, X + PW, y, C.grid, 1.5);
+      const est = el('line', { x1: X, x2: X, y1: y, y2: y, stroke: alfa(C.coralD, 0.35), 'stroke-width': 7, 'stroke-linecap': 'round' }, E2), ic = i ? null : oculto(el('g', {}, E2)); if (ic) { linea(ic, x(h.ic[0]), y, x(h.ic[1]), y, C.navy, 2.5); h.ic.forEach(v => linea(ic, x(v), y - 10, x(v), y + 10, C.navy, 2.5)); }
+      return { est, ic, c, y, p: el('circle', { cx: X, cy: y, r: 11, fill: C.coralD, stroke: '#fff', 'stroke-width': 2 }, E2) }; });
+    // en bruto y a igual incertidumbre
+    const E3 = oculto(el('g', {}, S)), xd = v => 550 + v * 2300; linea(E3, 150, 220, 950, 220, C.grid, 8); linea(E3, 550, 130, 550, 310, C.navy, 2, '5 5'); A.texto(E3, 'sin diferencia', 550, 342, { size: 17, color: C.navy, anchor: 'middle' });
+    A.texto(E3, '← menos vueltas', 150, 270, { size: 18, color: C.grey2 }); A.texto(E3, 'más vueltas →', 950, 270, { size: 18, color: C.grey2, anchor: 'end' });
+    const tr3 = el('line', { x1: 550, x2: 550, y1: 220, y2: 220, stroke: C.coralD, 'stroke-width': 8, 'stroke-linecap': 'round' }, E3), pd = el('g', { transform: tr(550, 220) }, E3); el('circle', { cx: 0, cy: 0, r: 16, fill: C.coralD, stroke: '#fff', 'stroke-width': 3 }, pd);
+    const vd = el('text', { x: 0, y: -34, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: C.coralD }, pd); vd.textContent = '0,00'; const sg = v => (v > 0.004 ? '+' : '') + num(v, 2);
+
+    const tl = nueva(); tl.addLabel('s0', 0); let at = 0; const paso = n => { at = tl.duration(); tl.addLabel('s' + n, at); };
+    head.a(tl, 1, at); filas.forEach((q, i) => { const t = at + 0.5 + i * 0.2; q.seg.forEach((s, j) => { if (s.w > 0) tl.to(s.r, { attr: { width: s.w }, duration: 0.32, ease: 'none' }, t + j * 0.32); }); tl.to(q.n, { opacity: 1, duration: 0.3 }, t + 1.6); }); paso(1);
+    head.a(tl, 2, at); tl.to(E1, { opacity: 0, duration: 0.5 }, at + 0.2).to(E2, { opacity: 1, duration: 0.6 }, at + 0.7); paso(2);
+    head.a(tl, 3, at); sem.forEach((s, i) => { const t = at + 0.5 + i * 0.25; tl.to(s.p, { attr: { cx: x(s.c) }, duration: 1.3, ease: 'power3.out' }, t).to(s.est, { attr: { x2: x(s.c) }, duration: 1.3, ease: 'power3.out' }, t); if (s.ic) tl.to(s.ic, { opacity: 1, duration: 0.4 }, t + 1.3); }); paso(3);
+    head.a(tl, 4, at); tl.to(E2, { opacity: 0, duration: 0.5 }, at + 0.2).to(E3, { opacity: 1, duration: 0.5 }, at + 0.7).to(pd, { attr: { transform: tr(xd(h.bruto), 220) }, duration: 1.2 }, at + 1.2).to(tr3, { attr: { x2: xd(h.bruto) }, duration: 1.2 }, at + 1.2);
+    contar(tl, vd, 0, h.bruto, sg, at + 1.2, 1.2); paso(4);
+    head.a(tl, 5, at); tl.to(pd, { attr: { transform: tr(xd(h.igual), 220) }, duration: 1.6 }, at + 0.6).to(tr3, { attr: { x2: xd(h.igual) }, duration: 1.6 }, at + 0.6); contar(tl, vd, h.bruto, h.igual, sg, at + 0.6, 1.6); paso(5);
+    A.pasos(root, tl);
   });
 })();
 </script>
