@@ -25,21 +25,19 @@ header { padding: clamp(1.25rem, 3.5vh, 2.5rem) clamp(1.25rem, 4vw, 4rem) clamp(
 h1 { margin: 0; font: 900 clamp(2.9rem, 9vw, 7rem)/.86 Rubik, system-ui, sans-serif; letter-spacing: -.035em; }
 header p { margin: 0; max-width: 21rem; text-wrap: balance; }
 main { flex: 1; display: grid; }
-.puerta { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: end; min-height: 17rem; padding: clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 4vw, 4rem); color: #16213e; text-decoration: none; }
+.puerta { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: end; min-height: 17rem; padding: clamp(1.25rem, 3vw, 2.5rem) clamp(1.25rem, 4vw, 4rem); color: #16213e; text-decoration: none; }
 .informe { background: #f1f1f5; }
 .demo { background: #f28482; }
-.puerta svg { position: absolute; }
-.informe svg { inset: 0 0 auto; margin: clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 4vw, 4rem); width: calc(100% - 2 * clamp(1.25rem, 4vw, 4rem)); height: calc(100% - 9.5rem); }
-.informe path { fill: none; stroke-width: 4; stroke-linecap: round; }
-.demo svg { right: -5.5rem; top: -5rem; width: 21rem; }
+.puerta svg { flex: 1 1 0; min-height: 8rem; width: 100%; margin-bottom: clamp(1rem, 3vh, 1.75rem); }
+.informe path { fill: none; vector-effect: non-scaling-stroke; stroke-width: 4; stroke-linecap: round; }
 .texto { position: relative; }
 .puerta b { display: inline; font: 800 clamp(1.9rem, 4vw, 3.25rem)/1.15 Rubik, system-ui, sans-serif; letter-spacing: -.02em; background: linear-gradient(currentColor, currentColor) 0 100% / 0 .09em no-repeat; transition: background-size .3s ease-out; }
 .puerta:is(:hover, :focus-visible) b { background-size: 100% .09em; }
 .texto span { display: block; margin-top: .375rem; }
 .puerta:focus-visible { outline: 4px solid #16213e; outline-offset: -8px; }
+@media (max-width: 759px) { .informe path { stroke-width: 2.5; } }
 @media (min-width: 760px) {
   main { grid-template-columns: 1fr 1fr; }
-  .demo svg { left: 50%; right: auto; top: clamp(1.25rem, 4vw, 3rem); width: auto; height: calc(100% - clamp(1.25rem, 4vw, 3rem) - 10rem); transform: translateX(-50%); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .gira { animation: gira 14s linear infinite paused; }
