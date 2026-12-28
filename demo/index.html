@@ -2,7 +2,7 @@
 <html lang="es-UY">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="a5a6f2c0">
+<meta name="version" content="6092ba91">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Looped Jazzformer: tocá algo y que el modelo siga</title>
@@ -19,12 +19,12 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2316213e'/%3E%3Cpath d='M16 5a11 11 0 0 1 11 11' fill='none' stroke='%23f28482' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ce5553'/%3E%3Ccircle cx='16' cy='16' r='1.4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fuentes/Rubik-300_900.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fuentes/Poppins-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="estilo.css?v=a5a6f2c0">
-<link rel="modulepreload" href="escena.js?v=a5a6f2c0">
-<link rel="modulepreload" href="sesion.js?v=a5a6f2c0">
-<link rel="modulepreload" href="musica.js?v=a5a6f2c0">
-<link rel="modulepreload" href="teclado-audio.js?v=a5a6f2c0">
-<script type="module" src="app.js?v=a5a6f2c0"></script>
+<link rel="stylesheet" href="estilo.css?v=6092ba91">
+<link rel="modulepreload" href="escena.js?v=6092ba91">
+<link rel="modulepreload" href="sesion.js?v=6092ba91">
+<link rel="modulepreload" href="musica.js?v=6092ba91">
+<link rel="modulepreload" href="teclado-audio.js?v=6092ba91">
+<script type="module" src="app.js?v=6092ba91"></script>
 </head>
 <body>
 <main class="tapa" id="tapa">
@@ -73,7 +73,7 @@
 
       <div class="mando" id="mando">
         <p class="estado" id="estado" aria-hidden="true">La primera vez baja unos 60&nbsp;MB por modelo.</p>
-        <noscript><p class="estado mal">Para usar esto hace falta JavaScript. Activalo y recargá la página, o <a href="../">leé el informe</a>.</p></noscript>
+        <noscript><p class="estado mal">Para usar esto hace falta JavaScript. Activalo y recargá la página, o <a href="../informe.html">leé el informe</a>.</p></noscript>
         <div class="pila">
           <div class="cara activa" id="cara-inicio">
             <button type="button" class="principal" id="ir" aria-describedby="peso" disabled>Que siga</button>
@@ -108,7 +108,7 @@
   <p>La etiqueta del centro es el modelo. L4 entra por dos capas, pasa cuatro veces por las mismas cuatro y sale por otras dos. G8 recorre ocho distintas una sola vez.</p>
   <p>Eso va en cámara lenta. El modelo escribe la música en fichas, unas cuatro por nota, y va bastante más rápido: al terminar te dice a cuántas por segundo fue.</p>
   <ul class="enlaces">
-    <li><a href="../">Leer el informe</a></li>
+    <li><a href="../informe.html">Leer el informe</a></li>
     <li><a href="https://github.com/luccafrachelle/looped-jazzformer">Código</a></li>
     <li><a href="https://huggingface.co/frachee/looped-jazzformer">Modelos</a></li>
   </ul>

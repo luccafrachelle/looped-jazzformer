@@ -1,5 +1,9 @@
 ---
-title: "Looped Jazzformer: un transformer que repasa el jazz varias veces"
+title: "Looped Jazzformer"
+pagetitle: "Looped Jazzformer: un transformer que repasa el jazz varias veces"
+description: "Un transformer que repasa el jazz varias veces"
+categories: [ML, DL]
+date: "diciembre 2026"
 author: "Lucca Frachelle"
 lang: es
 bibliography: references.bib
@@ -7,7 +11,7 @@ csl: estilo-citas.csl
 link-citations: true
 format:
   html:
-    output-file: index.html
+    output-file: informe.html
     theme: [cosmo, estilo-documento.scss]
     css: fonts.css
     include-after-body:
@@ -18,40 +22,17 @@ format:
     html-math-method: mathml
     embed-resources: true
     toc: true
-    toc-location: left
+    toc-location: right
+    title-block-banner: true
     toc-depth: 2
-    toc-title: "Contenido"
+    toc-title: "En esta página"
     number-sections: true
     fig-cap-location: bottom
 ---
 
-```{=html}
-<div class="cover">
-  <h1 class="cover-title">Looped Jazzformer:<br>un transformer que<br>repasa el jazz<br>varias veces</h1>
-  <div class="cover-aside">
-    <p class="eyebrow">Experimento interactivo</p>
-    <p class="name">Lucca<br>Frachelle</p>
-    <p class="details">Un modelo de piano jazz que pasa cuatro veces por las mismas capas, contra uno que pesa lo mismo y otro que trabaja lo mismo.<br><br>Diciembre de 2026</p>
-  </div>
-</div>
-```
+[Probar la demo](demo/) · [Ver el código](https://github.com/luccafrachelle/looped-jazzformer)
 
 <p class="lead">Si querés que un transformer ande mejor, lo normal es ponerle más capas. También podés dejarle pocas y hacerlo pasar varias veces por las mismas, que casi no suma parámetros. Quería saber si eso servía para piano jazz, así que entrené uno. Sirve a medias: le gana al modelo de su mismo tamaño y se queda más o menos a mitad de camino de uno mucho más grande. Otras dos cosas que esperaba encontrar no aparecieron, y también las cuento.</p>
-
-```{=html}
-<div class="acciones">
-  <a href="#sec-escuchar">1 · Escuchalo</a>
-  <a href="#sec-demo">Probalo vos</a>
-  <a href="#sec-bucle">2 · Las vueltas</a>
-  <a href="#sec-tokens">3 · Cómo lee música</a>
-  <a href="#sec-diseno">4 · Qué quería saber</a>
-  <a href="#sec-recupera">5 · ¿Sirve repetir?</a>
-  <a href="#sec-vueltas">6 · ¿Y con más vueltas?</a>
-  <a href="#sec-armonia">7 · ¿Piensa la armonía?</a>
-  <a href="#sec-resto">8 · Otras pruebas</a>
-  <a href="#sec-limites">9 · Lo que falta</a>
-</div>
-```
 
 ## Primero escuchalo {#sec-escuchar}
 

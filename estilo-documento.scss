@@ -42,17 +42,15 @@ h2 { font-size: 1.6rem; line-height: 1.25; margin-top: 3rem; padding-bottom: 0.4
 h3 { font-size: 1.22rem; margin-top: 2rem; }
 .header-section-number { color: $coral; margin-right: 0.15em; }
 
-/* ---------- portada ---------- */
-#title-block-header { display: none; }
-.cover {
-  display: grid; grid-template-columns: 2.3fr 1fr; gap: 42px; align-items: end;
-  margin: 1.2rem 0 1.4rem; padding: 3.2rem 0 2.4rem; border-bottom: 3px solid $coral;
-}
-.cover h1.cover-title { font-size: 2.75rem; font-weight: 700; line-height: 1.08; margin: 0; border: 0; }
-.cover-aside { border-left: 3px solid $blue; padding-left: 24px; color: $grey; }
-.cover-aside .eyebrow { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600; color: $blue; margin: 0; }
-.cover-aside .name { font-size: 1.45rem; line-height: 1.25; margin: 18px 0; color: #1a1a2e; }
-.cover-aside .details { font-size: 0.85rem; line-height: 1.5; margin: 0; }
+/* ---------- encabezado: el formato de las entradas del portfolio, con esta paleta ---------- */
+#title-block-header { padding-top: 1.5rem; margin-bottom: 1.8rem; }
+.quarto-title-banner { background: $light !important; color: $navy !important; padding-block: 2rem; }
+#title-block-header .quarto-title-banner h1.title { font-size: clamp(2.1rem, 4.7vw, 3.5rem); line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; color: $navy; }
+.quarto-title-banner .description { font-size: 1.1rem; }
+.quarto-title .quarto-categories .quarto-category { color: $coral-d; border-color: #f0c9c8; border-radius: 100px; font-size: 0.72rem; padding: 0.3rem 0.7rem; }
+.quarto-title-meta { font-size: 0.86rem; }
+.quarto-title-meta-heading { color: $grey; }
+#toc-title { font-size: 0.85rem; }
 .lead { font-size: 1.1rem; line-height: 1.7; color: #2c2f45; }
 .acciones { display: flex; flex-wrap: wrap; gap: 10px; margin: 0.4rem 0 1.6rem; }
 .acciones button, .acciones a {
@@ -120,8 +118,6 @@ body.sin-pruebas .proof:not(.remark) { padding: 8px 20px; }
 @media (max-width: 760px) {
   .columns { flex-direction: column; gap: 10px; }
   .column { width: 100% !important; }
-  .cover { grid-template-columns: 1fr; gap: 24px; padding-top: 1.8rem; }
-  .cover h1.cover-title { font-size: 2.05rem; }
   .tres-img { grid-template-columns: 1fr; }
   section.parte > h1 { font-size: 1.55rem; }
 }

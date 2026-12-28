@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es-UY">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Looped Jazzformer</title>
+<meta name="description" content="Un modelo de piano jazz que pasa cuatro veces por las mismas capas. Leé el informe o probá la demo.">
+<link rel="canonical" href="https://luccafrachelle.github.io/looped-jazzformer/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Looped Jazzformer">
+<meta property="og:description" content="Un modelo de piano jazz que pasa cuatro veces por las mismas capas. Leé el informe o probá la demo.">
+<meta property="og:url" content="https://luccafrachelle.github.io/looped-jazzformer/">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2316213e'/%3E%3Cpath d='M16 5a11 11 0 0 1 11 11' fill='none' stroke='%23f28482' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23ce5553'/%3E%3Ccircle cx='16' cy='16' r='1.4' fill='%23fff'/%3E%3C/svg%3E">
+<script>/* El informe estaba en esta dirección: los enlaces a sus secciones siguen andando. */
+if (location.hash.length > 1) location.replace("informe.html" + location.hash);</script>
+<link rel="preload" href="demo/fuentes/Rubik-300_900.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: Rubik; src: url(demo/fuentes/Rubik-300_900.woff2) format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: Poppins; src: url(demo/fuentes/Poppins-400.woff2) format("woff2"); font-display: swap; }
+*, *::before { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: light; }
+body { margin: 0; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; background: #fff; color: #16213e; font: 400 1.0625rem/1.5 Poppins, system-ui, sans-serif; }
+header { padding: clamp(1.25rem, 3.5vh, 2.5rem) clamp(1.25rem, 4vw, 4rem) clamp(1.25rem, 3vh, 2rem); display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 3rem; }
+h1 { margin: 0; font: 900 clamp(2.9rem, 9vw, 7rem)/.86 Rubik, system-ui, sans-serif; letter-spacing: -.035em; }
+header p { margin: 0; max-width: 21rem; text-wrap: balance; }
+main { flex: 1; display: grid; }
+.puerta { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: end; min-height: 17rem; padding: clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 4vw, 4rem); color: #16213e; text-decoration: none; }
+.informe { background: #f1f1f5; }
+.demo { background: #f28482; }
+.puerta svg { position: absolute; }
+.informe svg { inset: 0 0 auto; margin: clamp(1.25rem, 4vw, 3rem) clamp(1.25rem, 4vw, 4rem); width: calc(100% - 2 * clamp(1.25rem, 4vw, 4rem)); height: calc(100% - 9.5rem); }
+.informe path { fill: none; stroke-width: 4; stroke-linecap: round; }
+.demo svg { right: -5.5rem; top: -5rem; width: 21rem; }
+.texto { position: relative; }
+.puerta b { display: inline; font: 800 clamp(1.9rem, 4vw, 3.25rem)/1.15 Rubik, system-ui, sans-serif; letter-spacing: -.02em; background: linear-gradient(currentColor, currentColor) 0 100% / 0 .09em no-repeat; transition: background-size .3s ease-out; }
+.puerta:is(:hover, :focus-visible) b { background-size: 100% .09em; }
+.texto span { display: block; margin-top: .375rem; }
+.puerta:focus-visible { outline: 4px solid #16213e; outline-offset: -8px; }
+@media (min-width: 760px) {
+  main { grid-template-columns: 1fr 1fr; }
+  .demo svg { left: 50%; right: auto; top: clamp(1.25rem, 4vw, 3rem); width: auto; height: calc(100% - clamp(1.25rem, 4vw, 3rem) - 10rem); transform: translateX(-50%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gira { animation: gira 14s linear infinite paused; }
+  .puerta:is(:hover, :focus-visible) .gira { animation-play-state: running; }
+  .puerta:is(:hover, :focus-visible) .rollo path { animation: escribe .9s ease-out backwards; }
+  .rollo .r1 { animation-delay: .15s !important; } .rollo .r2 { animation-delay: .3s !important; } .rollo .r3 { animation-delay: .45s !important; }
+  @media (hover: none) { .gira { animation-play-state: running; } }
+  @keyframes gira { to { transform: rotate(1turn); } }
+  @keyframes escribe { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Looped<br>Jazzformer</h1>
+  <p>Un modelo de piano jazz que pasa cuatro veces por las mismas capas.</p>
+</header>
+<main>
+  <a class="puerta informe" href="informe.html">
+    <svg class="rollo" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">{{rollo}}</svg>
+    <span class="texto"><b>Leer el informe</b><span>Qué probé, qué funcionó y qué no.</span></span>
+  </a>
+  <a class="puerta demo" href="demo/">
+    <svg viewBox="-200 -200 400 400" aria-hidden="true"><g class="gira">{{disco}}</g></svg>
+    <span class="texto"><b>Probar la demo</b><span>Tocá algo y que el modelo siga.</span></span>
+  </a>
+</main>
+</body>
+</html>

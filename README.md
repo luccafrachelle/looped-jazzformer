@@ -2,9 +2,9 @@
 
 Un transformer *looped* (recurrente en profundidad) para piano jazz en MIDI: en lugar de tener más capas, pasa varias veces por las mismas. Lucca Frachelle, diciembre de 2026.
 
-Tiene cuatro partes:
+La página, [luccafrachelle.github.io/looped-jazzformer](https://luccafrachelle.github.io/looped-jazzformer/), lleva al informe y a la demo. El repo tiene cuatro partes:
 
-1. **Entrada de blog** interactiva: [luccafrachelle.github.io/looped-jazzformer](https://luccafrachelle.github.io/looped-jazzformer/). Es el archivo [`index.html`](index.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
+1. **Entrada de blog** interactiva: [luccafrachelle.github.io/looped-jazzformer/informe.html](https://luccafrachelle.github.io/looped-jazzformer/informe.html). Es el archivo [`informe.html`](informe.html). Se puede escuchar lo que genera cada modelo y recorrer los resultados.
 2. **Experimento**: código, preregistro, configuraciones y resultados en [`experimento/`](experimento/). El informe está en [`experimento/results/informe.md`](experimento/results/informe.md).
 3. **Demo** en [luccafrachelle.github.io/looped-jazzformer/demo](https://luccafrachelle.github.io/looped-jazzformer/demo/): L4 y G8 corriendo en el navegador, con un disco que se graba mientras el modelo toca. Hay una versión más simple [en Hugging Face](https://huggingface.co/spaces/frachee/looped-jazzformer).
 4. **Pesos** de los tres modelos: [Hugging Face](https://huggingface.co/frachee/looped-jazzformer).
@@ -22,7 +22,8 @@ Menos es mejor. L4 le gana al modelo de igual tamaño y recupera el 61 % de la v
 ## Estructura
 
 ```
-blog.qmd, index.html           entrada de blog, HTML autocontenido (funciona sin internet)
+index.html                     portada; la arma scripts/portada.py desde scripts/portada.html
+blog.qmd, informe.html         entrada de blog, HTML autocontenido (funciona sin internet)
 demo/                          página de la demo, sin compilación ni dependencias
   escena.js                    el disco (canvas)
   sesion.js, trabajador.js     estado, descarga de los pesos (desde Hugging Face) e inferencia en un worker
