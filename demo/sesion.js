@@ -1,5 +1,5 @@
 // Estado de la demo: el comienzo, el pedido al modelo y el resultado. No toca el DOM de la página.
-import { crearTok, leerMidi, escribirMidi } from "./musica.js";
+import { crearTok, leerMidi, escribirMidi } from "./musica.js?v=1a0237af";
 
 const DESDE_CERO = "Desde cero", MAX_BYTES = 500000, MAX_FICHAS = 2048, FICHAS_POR_NOTA = 3.7, UN_DIA = 864e5, SILENCIO = 5000, MAX_NOTA = 6000;
 const ERRORES = {
@@ -115,7 +115,7 @@ class Sesion extends EventTarget {
   #enviar(mensaje) {
     try {
       if (!this.#trabajador) {
-        const w = this.#trabajador = new Worker(new URL("./trabajador.js", import.meta.url), { type: "module" });
+        const w = this.#trabajador = new Worker(new URL("./trabajador.js?v=1a0237af", import.meta.url), { type: "module" });
         w.onmessage = ({ data }) => { if (data.pedido === this.#pedido) this.#recibir(data); };
         w.onerror = (e) => { // no cargó: el próximo intento crea otro
           e.preventDefault?.(); w.terminate();
@@ -175,7 +175,7 @@ class Sesion extends EventTarget {
 export async function crearSesion() {
   let datos;
   try {
-    const r = await fetch(new URL("./datos.json", import.meta.url));
+    const r = await fetch(new URL("./datos.json?v=1a0237af", import.meta.url));
     if (!r.ok) throw new Error(String(r.status));
     datos = await r.json();
   } catch { throw new Error("No se pudo cargar la demo. Revisá la conexión y recargá la página."); }

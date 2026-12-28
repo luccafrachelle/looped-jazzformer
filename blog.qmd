@@ -85,7 +85,7 @@ G8 y G20 son transformers comunes, de 8 y 20 capas. L4 es el que da vueltas: pes
 
 ### Probalo vos {#sec-demo .unnumbered}
 
-Armé una página donde podés usar L4 y G8 de verdad. Elegís un comienzo, subís un MIDI o lo tocás ahí mismo en un teclado, y el modelo lo sigue mientras graba un disco. Corre en tu navegador, así que no hay nada que instalar y lo que uses no sale de tu computadora. La primera vez baja unos 60 MB por modelo.
+Armé una página donde podés usar L4 y G8 de verdad. Elegís un comienzo, subís un MIDI o lo tocás ahí mismo en un teclado, y el modelo lo sigue mientras graba un disco. Corre en tu navegador, así que no hay nada que instalar y lo que uses no sale de tu dispositivo. La primera vez baja unos 60 MB por modelo.
 
 ```{=html}
 <a class="al-disco" href="demo/">
@@ -96,7 +96,7 @@ Armé una página donde podés usar L4 y G8 de verdad. Elegís un comienzo, sub�
 </a>
 <style>
 .al-disco { display: flex; align-items: center; gap: 1.6rem; margin: 1.8rem 0 2.4rem; font: 800 clamp(1.5rem, 4vw, 2.3rem)/1.08 Rubik, sans-serif; color: #16213e; text-decoration: none; }
-.al-disco span { border-bottom: 4px solid #ce5553; padding-bottom: .12em; }
+.al-disco span { text-wrap: balance; text-decoration: underline 4px #ce5553; text-underline-offset: .22em; }
 .al-disco:hover { text-decoration: none; color: #ce5553; }
 .al-disco svg { width: clamp(96px, 20vw, 150px); flex: none; }
 .al-disco:focus-visible { outline: 3px solid #ce5553; outline-offset: 6px; }

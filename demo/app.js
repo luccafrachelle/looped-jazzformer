@@ -1,5 +1,15 @@
 // La página: une la sesión (modelo), la escena (disco) y el piano (sonido en vivo) con los controles.
+const VERSION = "1a0237af"; // la escribe scripts/version_demo.sh
 const $ = (id) => document.getElementById(id);
+
+// GitHub Pages guarda cada archivo diez minutos: si la página es de otra versión que este código, se pide de nuevo (una sola vez).
+const pagina = document.querySelector("meta[name=version]")?.content;
+const primeraVez = () => { try { const k = `demo-${VERSION}`, ya = sessionStorage.getItem(k); sessionStorage.setItem(k, "1"); return !ya; } catch { return false; } };
+if (pagina !== VERSION && primeraVez()) {
+  try { await fetch(location.href, { cache: "reload" }); } catch { /* sin red queda lo que hay */ }
+  location.reload();
+  await new Promise(() => {});
+}
 const OCUPADAS = new Set(["descargando", "leyendo", "generando", "sintetizando"]);
 const PESO = "La primera vez baja unos 60\u00a0MB por modelo.";
 const calmo = matchMedia("(prefers-reduced-motion: reduce)");
@@ -318,7 +328,9 @@ function conectarControles() {
   sesion.addEventListener("nota", ({ detail }) => enEscena("agregar", detail.nota));
   sesion.addEventListener("listo", ({ detail }) => {
     $("bajar-mid").href = sesion.urls.mid; $("bajar-wav").href = sesion.urls.wav;
-    if (detail.porSegundo > 0) decir(`${$("estado").textContent} Fue a ${Math.round(detail.porSegundo)} fichas por segundo.`, { aviso: null });
+    const clave = (clase, texto) => { const e = document.createElement("span"); e.className = `clave ${clase}`; e.textContent = texto; return e; };
+    const ritmo = detail.porSegundo > 0 ? `, ${Math.round(detail.porSegundo)} fichas/s` : "";
+    $("estado").replaceChildren(clave("gris", "comienzo"), clave("coral", `modelo: ${cuantas(detail.cuantas)}${ritmo}`));
     if (!document.hidden) audio.play().catch(() => {}); // si el navegador lo frena, queda el botón
   });
   for (const tipo of ["play", "pause", "ended"]) audio.addEventListener(tipo, alSonar);
@@ -368,7 +380,7 @@ function conectarControles() {
 
 async function arrancarEscena() {
   try {
-    const { crearEscena } = await import("./escena.js");
+    const { crearEscena } = await import("./escena.js?v=1a0237af");
     escena = crearEscena(lienzo, { reducido: () => calmo.matches });
     const entrada = escena.entrada(); // enseguida, para que el disco no parpadee
     enEscena("modelo", modelo());
@@ -383,9 +395,9 @@ async function arrancarEscena() {
 }
 
 async function arrancarSesion() {
-  import("./teclado-audio.js").then((m) => { piano = m.crearPiano(); }).catch((e) => console.error("piano:", e));
+  import("./teclado-audio.js?v=1a0237af").then((m) => { piano = m.crearPiano(); }).catch((e) => console.error("piano:", e));
   try {
-    sesion = await (await import("./sesion.js")).crearSesion();
+    sesion = await (await import("./sesion.js?v=1a0237af")).crearSesion();
     comienzoActual = sesion.comienzos[0]; marcar(comienzoActual); conectarControles();
     enEscena("poner", { antes: sesion.antes, despues: [] }); describirDisco();
     for (const id of ["pistas", "modelos", "perillas", "ir"]) $(id).disabled = false;

@@ -36,6 +36,7 @@ widgets/
   datos.html                   números y notas de las figuras; lo genera scripts/datos_widgets.py
 audio/                         muestras en MP3 y sus notas
 scripts/
+  version_demo.sh              pone la misma versión en los archivos de demo/ antes de publicar
   datos_widgets.py             arma widgets/datos.html desde experimento/results/
   muestras.py                  sintetiza audio/ desde las continuaciones generadas
 references.bib, estilo-*, fonts.css, fonts/
