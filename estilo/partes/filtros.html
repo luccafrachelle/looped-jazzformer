@@ -1,0 +1,16 @@
+<svg aria-hidden="true" width="0" height="0" class="filtros">
+  <defs>
+    <filter id="oilstick" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.055" numOctaves="2" seed="11" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.45" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="chalk-rough" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.09" numOctaves="2" seed="7" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.15" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="paint-edge" x="-16%" y="-16%" width="132%" height="132%">
+      <feTurbulence type="turbulence" baseFrequency="0.022" numOctaves="2" seed="23" result="noise" />
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="4.2" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </defs>
+</svg>

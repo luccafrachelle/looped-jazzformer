@@ -4,9 +4,10 @@
    Cada widget es <div class="ot-widget" data-widget="nombre"><canvas width=… height=…></canvas></div>
    y se registra con OTK.register('nombre', fn). El núcleo detecta si corre dentro de Reveal. */
 (function () {
-  const C = { navy: '#16213e', blue: '#0f3460', text: '#1a1a2e', red: '#e94560', coral: '#f28482', coralD: '#ce5553',
-              teal: '#2a9d8f', grey: '#8b91a0', grey2: '#6b7280', light: '#f4f4f8', grid: '#e6e7ec', white: '#ffffff' };
-  const FONT = "'Poppins', 'Helvetica Neue', sans-serif";
+  // la paleta del portfolio (estilo/base.css); los nombres son los de siempre para no tocar las figuras
+  const C = { navy: '#121110', blue: '#1e46b8', text: '#121110', red: '#c73668', coral: '#e09f00', coralD: '#d63222',
+              teal: '#2f7a57', grey: '#8f8576', grey2: '#645e53', light: '#efe6d9', grid: '#ddd0bd', white: '#fbf7f0' };
+  const FONT = "'Space Grotesk', system-ui, sans-serif";
   const enReveal = () => !!document.querySelector('.reveal .slides');
 
   function setupCanvas(cv) {
@@ -28,7 +29,7 @@
   // tex(ctx, '\\hat s_y', x, y, opt) dibuja la fórmula con su línea de base en y; rich() mezcla texto y $fórmulas$.
   const TEXIMG = {};
   function rgbaDe(c) {
-    if (!c) return ['rgb(26,26,46)', 1];
+    if (!c) return ['rgb(18,17,16)', 1];
     if (c[0] === '#') {
       let h = c.slice(1); if (h.length <= 4) h = [...h].map(x => x + x).join('');
       const v = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -77,7 +78,7 @@
   }
   function dot(ctx, x, y, color, r = 6) {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fill();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.strokeStyle = C.navy; ctx.lineWidth = 1.3; ctx.stroke();
   }
   function caja(ctx, x, y, w, h, opt = {}) {
     const r = opt.r === undefined ? 10 : opt.r;

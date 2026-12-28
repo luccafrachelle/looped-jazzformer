@@ -14,12 +14,14 @@ format:
   html:
     output-file: informe.html
     theme: [cosmo, estilo-documento.scss]
-    css: fonts.css
+    css: [estilo/base.css, estilo/serif.css]
+    include-before-body: widgets/cabecera.html
     include-after-body:
       - widgets/nucleo.html
       - widgets/anim.html
       - widgets/datos.html
       - widgets/jazz.html
+      - widgets/pie.html
     html-math-method: mathml
     embed-resources: true
     toc: true
@@ -73,18 +75,19 @@ Armé una página donde podés usar L4 y G8 de verdad. Elegís un comienzo, sub�
 
 ```{=html}
 <a class="al-disco" href="demo/">
-  <svg viewBox="0 0 100 100" aria-hidden="true"><g class="gira"><circle cx="50" cy="50" r="49" fill="#16213e"/>
-    <g fill="none" stroke-linecap="round" stroke-width="3"><path d="M50 9a41 41 0 0 1 29 12M88 35a41 41 0 0 1 2 22M50 18a32 32 0 0 1 16 4M76 32a32 32 0 0 1 6 14M81 58a32 32 0 0 1-9 15" stroke="#f28482"/><path d="M22 20a41 41 0 0 0-10 15M10 44a41 41 0 0 0 1 16M27 28a32 32 0 0 0-7 11M18 52a32 32 0 0 0 4 14" stroke="#8b91a0"/></g>
-    <circle cx="50" cy="50" r="21" fill="#fff"/><g fill="none" stroke-width="7"><path d="M51.5 34.6A15.5 15.5 0 0 1 65.4 48.5" stroke="#ce5553"/><path d="M65.4 51.5A15.5 15.5 0 0 1 51.5 65.4" stroke="#f28482"/><path d="M48.5 65.4A15.5 15.5 0 0 1 34.6 51.5" stroke="#e0a106"/><path d="M34.6 48.5A15.5 15.5 0 0 1 48.5 34.6" stroke="#2a9d8f"/></g><circle cx="50" cy="50" r="2" fill="#16213e"/></g></svg>
+  <svg viewBox="-62 -56 124 112" fill="none" aria-hidden="true"><g filter="url(#oilstick)"><circle r="49" fill="#121110"/><circle r="50.5" cx="1" stroke="#1e46b8" stroke-opacity=".6"/></g>
+    <g class="gira"><g stroke-linecap="round" stroke-width="3"><path d="M0-41a41 41 0 0 1 29 12M38-15a41 41 0 0 1 2 22M0-32a32 32 0 0 1 16 4M26-18a32 32 0 0 1 6 14M31 8a32 32 0 0 1-9 15" stroke="#f0624d"/><path d="M-28-30a41 41 0 0 0-10 15M-40-6a41 41 0 0 0 1 16M-23-22a32 32 0 0 0-7 11M-32 2a32 32 0 0 0 4 14" stroke="#b5aa9a"/></g>
+      <circle r="21" fill="#fbf7f0"/><g stroke-width="7" filter="url(#chalk-rough)"><path d="M1.5-15.4A15.5 15.5 0 0 1 15.4-1.5" stroke="#d63222"/><path d="M15.4 1.5A15.5 15.5 0 0 1 1.5 15.4" stroke="#e09f00"/><path d="M-1.5 15.4A15.5 15.5 0 0 1-15.4 1.5" stroke="#2f7a57"/><path d="M-15.4-1.5A15.5 15.5 0 0 1-1.5-15.4" stroke="#c73668"/></g><circle r="2" fill="#121110"/></g>
+    <g filter="url(#chalk-rough)" stroke-linecap="round"><path d="M55-46L38-24L30-20" stroke="#d63222" stroke-width="2.6"/><circle cx="55" cy="-46" r="4" fill="#fbf7f0" stroke="#121110" stroke-width="1.4"/></g></svg>
   <span>Tocá algo y que el modelo siga</span>
 </a>
 <style>
-.al-disco { display: flex; align-items: center; gap: 1.6rem; margin: 1.8rem 0 2.4rem; font: 800 clamp(1.5rem, 4vw, 2.3rem)/1.08 Rubik, sans-serif; color: #16213e; text-decoration: none; }
-.al-disco span { text-wrap: balance; text-decoration: underline 4px #ce5553; text-underline-offset: .22em; }
-.al-disco:hover { text-decoration: none; color: #ce5553; }
-.al-disco svg { width: clamp(96px, 20vw, 150px); flex: none; }
-.al-disco:focus-visible { outline: 3px solid #ce5553; outline-offset: 6px; }
-@media (prefers-reduced-motion: no-preference) { .al-disco .gira { transform-origin: 50px 50px; animation: al-disco 9s linear infinite paused; } .al-disco:hover .gira, .al-disco:focus-visible .gira { animation-play-state: running; } @keyframes al-disco { to { transform: rotate(1turn); } } }
+.al-disco { display: flex; align-items: center; gap: 1.6rem; margin: 1.8rem 0 2.4rem; font: 800 clamp(1.35rem, 3.6vw, 2.1rem)/1.12 Syne, sans-serif; color: var(--tinta); text-decoration: none; }
+.al-disco span { text-wrap: balance; text-decoration: underline 4px var(--terracota); text-underline-offset: .22em; }
+.al-disco:hover { color: var(--cobalto) !important; }
+.al-disco > svg { width: clamp(110px, 22vw, 170px); flex: none; overflow: visible; }
+.al-disco:focus-visible { outline: 3px solid var(--cobalto); outline-offset: 6px; }
+@media (prefers-reduced-motion: no-preference) { .al-disco .gira { animation: gira 14s linear infinite; } .al-disco:hover .gira { animation-duration: 6s; } }
 </style>
 ```
 
@@ -186,6 +189,12 @@ L4 es otra historia. Entrenó siempre con cuatro y no sabe hacer otra cosa: con 
 
 ## ¿Piensa más cuando cambia la armonía? {#sec-armonia}
 
+```{=html}
+<div class="dibujo">
+{{< include estilo/partes/perfil.html >}}
+</div>
+```
+
 Esta era la que más me divertía. A Lr se lo puede dejar parar solo, cuando ve que otra vuelta ya no le cambia la predicción. Entonces se puede mirar en qué notas se queda pensando más, y ver si son las notas donde la armonía se mueve.
 
 Para medir ese movimiento usé HCDF, una función que detecta cambios en el contenido armónico [@harte2006hcdf]. Hay otras cosas que hacen difícil a una nota, como la densidad, el registro o lo inseguro que esté el modelo, y el análisis las descuenta.
@@ -226,6 +235,12 @@ Y no hice una prueba de escucha con personas, que es lo que haría falta para de
 Si lo sigo, haría eso, repetiría el preentrenamiento de L4 y G20 con otra semilla y le daría a lo de los tríos su propio experimento.
 
 ## En resumen {#sec-resumen}
+
+```{=html}
+<div class="dibujo">
+{{< include estilo/partes/pajaro.html >}}
+</div>
+```
 
 - Pasar varias veces por las mismas capas mejora a un transformer de piano jazz casi sin sumarle parámetros.
 - Recupera entre la mitad y tres quintos de lo que se gana con un modelo grande que hace las mismas cuentas. Ahorra memoria, pero no cálculo.

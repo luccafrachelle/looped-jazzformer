@@ -1,0 +1,183 @@
+/* Estilo compartido por la portada, el informe y la demo. Viene del portfolio (luccafrachelle/mi portfolio, astro/):
+   papel, tinta y cuatro pigmentos, trazos con filtros SVG y dibujos que se terminan de hacer solos.
+   Los filtros #oilstick, #chalk-rough y #paint-edge están en partes/filtros.html. */
+@font-face { font-family: Syne; src: url(fuentes/Syne.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: Caveat; src: url(fuentes/Caveat.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(fuentes/SpaceGrotesk.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url(fuentes/SpaceMono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Mono"; src: url(fuentes/SpaceMono-700.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+
+:root {
+  --papel: #f2eae0; --crema: #e8ddd0; --hoja: #fbf7f0; --tinta: #121110; --tinta-suave: #4f4a42; --filete: rgba(18, 17, 16, .14);
+  --cobalto: #1e46b8; --ocre: #e09f00; --terracota: #d63222; --rosa: #c73668; --salvia: #2f7a57;
+  --f-titulo: Syne, system-ui, sans-serif; --f-mano: Caveat, cursive; --f-texto: "Space Grotesk", system-ui, sans-serif; --f-mono: "Space Mono", ui-monospace, monospace;
+  --organico: 3px 14px 4px 12px / 11px 4px 12px 3px; --suave: cubic-bezier(.22, 1, .36, 1);
+}
+html { background: var(--papel); }
+body {
+  background-color: var(--papel); color: var(--tinta); font-variant-numeric: lining-nums; -webkit-font-smoothing: antialiased;
+  background-image: radial-gradient(ellipse 65% 48% at 12% 10%, rgba(224, 159, 0, .11), transparent 68%), radial-gradient(ellipse 56% 44% at 88% 22%, rgba(30, 70, 184, .095), transparent 66%), radial-gradient(ellipse 58% 48% at 74% 82%, rgba(199, 54, 104, .08), transparent 68%);
+}
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .25;
+  background-image: radial-gradient(rgba(18, 17, 16, .1) .55px, transparent .55px), radial-gradient(rgba(79, 74, 66, .07) .5px, transparent .5px);
+  background-size: 22px 22px, 37px 37px; background-position: 0 0, 11px 13px;
+}
+#fondo-vivo { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+.filtros { position: absolute; width: 0; height: 0; overflow: hidden; }
+.galeria { width: min(1240px, 92vw); margin-inline: auto; }
+
+/* Navegación */
+.bnav { position: relative; z-index: 20; padding: 1.35rem 0 .75rem; font-family: var(--f-titulo); line-height: 1.5; }
+.bnav a { text-decoration: none; }
+.bnav-adentro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 2rem; }
+.bnav-marca { display: inline-flex; align-items: center; gap: .6rem; font-weight: 800; font-size: 1.06rem; letter-spacing: .02em; color: var(--tinta); transition: transform .25s; }
+.bnav-marca:hover { transform: translateY(-1px); color: var(--tinta); }
+.bnav-marca .vinilo { width: 46px; }
+.bnav-enlaces { display: flex; flex-wrap: wrap; gap: .4rem 2.15rem; }
+.bnav-enlace { position: relative; padding: .2rem .15rem .42rem; font-weight: 700; font-size: .98rem; letter-spacing: .02em; color: var(--tinta-suave); transform: rotate(-.6deg); transition: color .22s, transform .25s var(--suave); }
+.bnav-enlace:nth-child(2n) { transform: rotate(.6deg); }
+.bnav-enlace:is(:hover, :focus-visible, [aria-current]) { color: var(--tinta); transform: translateY(-1.5px); }
+.a1 { --acento: var(--cobalto); } .a2 { --acento: var(--terracota); } .a3 { --acento: var(--ocre); } .a4 { --acento: var(--rosa); }
+.raya { position: absolute; left: -3px; bottom: -1px; width: calc(100% + 6px); height: 10px; color: var(--acento); overflow: visible; pointer-events: none; }
+.raya path { stroke-dasharray: 140; stroke-dashoffset: 140; transition: stroke-dashoffset .42s var(--suave); }
+a:is(:hover, :focus-visible, [aria-current]) > .raya path { stroke-dashoffset: 0; }
+@media (max-width: 680px) {
+  .bnav { padding: .8rem 0 .3rem; }
+  .bnav-adentro { flex-direction: column; align-items: flex-start; }
+  .bnav-enlaces { gap: .2rem 1.35rem; } .bnav-enlace { font-size: .92rem; }
+}
+
+/* Botones de tinta y pigmento, cinta y hojas de papel */
+.tiza { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .66rem 1.32rem; border: 1.5px solid var(--tinta); border-radius: var(--organico); background: var(--tinta); color: var(--hoja); font: 700 .96rem/1.4 var(--f-titulo); letter-spacing: .02em; text-decoration: none; cursor: pointer; transition: transform .28s var(--suave), background-color .25s, color .25s, border-color .25s; }
+.tiza:hover { transform: translateY(-2px) rotate(-.8deg); background: var(--cobalto); border-color: var(--cobalto); color: var(--hoja); }
+.cinta { position: absolute; width: 78px; height: 20px; z-index: 6; pointer-events: none; background: rgba(232, 217, 186, .88); border: 1px solid rgba(79, 74, 66, .18); box-shadow: 0 2px 5px rgba(18, 17, 16, .1); }
+
+/* Pie */
+.pie-sitio { position: relative; z-index: 2; margin-top: 5rem; padding: 2.4rem 0 3.4rem; font-family: var(--f-mono); }
+.pie-raya { display: block; width: 100%; height: 14px; margin-bottom: 2rem; }
+.pie-adentro { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1.5rem 2rem; font-size: .84rem; color: var(--tinta-suave); }
+.pie-enlaces { display: flex; flex-wrap: wrap; gap: .6rem 1.5rem; }
+.pie-enlaces a { padding-bottom: 3px; color: inherit; text-decoration: none; background: linear-gradient(var(--terracota), var(--terracota)) 0 100% / 0 1.6px no-repeat; transition: background-size .28s, color .2s; }
+.pie-enlaces a:is(:hover, :focus-visible) { color: var(--tinta); background-size: 100% 1.6px; }
+.pie-sello { font-size: .78rem; letter-spacing: .14em; }
+
+/* Aparición al bajar */
+.revela { opacity: 0; transform: translateY(18px); transition: opacity .75s var(--suave), transform .75s var(--suave); }
+.revela.visto { opacity: 1; transform: none; }
+@media (scripting: none) { .revela { opacity: 1; transform: none; } }
+
+/* Dibujos */
+@keyframes drawStroke { to { stroke-dashoffset: 0; } }
+@keyframes figureEight { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-1.5deg); } 25% { transform: translate3d(12px, -9px, 0) rotate(1.8deg); } 50% { transform: translate3d(0, -14px, 0) rotate(-.6deg); } 75% { transform: translate3d(-12px, -7px, 0) rotate(1.4deg); } }
+@keyframes breatheSoft { 0%, 100% { transform: none; } 50% { transform: scale(1.035) rotate(.9deg); } }
+@keyframes pulseWaveOut { 0% { opacity: .18; transform: translateX(-3px) scale(.94); } 45% { opacity: .95; transform: translateX(6px) scale(1.04); } 100% { opacity: .18; transform: translateX(13px) scale(1.1); } }
+@keyframes flota { 0%, 100% { transform: none; } 50% { transform: translate(3px, -6px) rotate(2.5deg); } }
+@keyframes gira { to { transform: rotate(1turn); } }
+.anim-bird { animation: figureEight 7.4s ease-in-out infinite; }
+.anim-breathe { animation: breatheSoft 6.4s ease-in-out infinite; }
+.vinilo { display: block; height: auto; overflow: visible; } .vinilo-gira { transform-origin: 38px 39px; animation: gira 14s linear infinite; }
+.corcheas { overflow: visible; animation: flota 6.5s ease-in-out infinite; }
+/* saxo */
+  .basquiat-horn-wrap {
+    width: 100%;
+    max-width: 280px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .basquiat-horn-svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .horn-stroke {
+    stroke-dasharray: 650;
+    stroke-dashoffset: 650;
+    animation: drawStroke 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .wave {
+    transform-origin: 218px 118px;
+    animation: pulseWaveOut 2.6s ease-in-out infinite;
+  }
+  .w1 { animation-delay: 0s; }
+  .w2 { animation-delay: 0.45s; }
+  .w3 { animation-delay: 0.9s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .horn-stroke {
+      stroke-dashoffset: 0;
+      animation: none;
+    }
+    .wave {
+      animation: none;
+    }
+  }
+/* pajaro */
+  .basquiat-bird-wrap {
+    width: 100%;
+    max-width: 280px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .basquiat-bird-svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .bird-stroke {
+    stroke-dasharray: 820;
+    stroke-dashoffset: 820;
+    animation: drawStroke 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bird-stroke {
+      stroke-dashoffset: 0;
+      animation: none;
+    }
+  }
+/* perfil */
+  .basquiat-top-sketch {
+    display: inline-block;
+    width: 124px;
+    pointer-events: none;
+    user-select: none;
+    animation: sketchSway 6.2s ease-in-out infinite;
+  }
+  .top-sketch-svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .ts-draw {
+    stroke-dasharray: 260;
+    stroke-dashoffset: 260;
+    animation: drawStroke 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .ts-1 { animation-delay: 0.08s; }
+  .ts-2 { animation-delay: 0.3s; }
+  .ts-3 { animation-delay: 0.55s; }
+
+  @keyframes sketchSway {
+    0%, 100% {
+      transform: translate3d(0, 0, 0) rotate(-1.6deg);
+    }
+    50% {
+      transform: translate3d(3px, -4px, 0) rotate(1.6deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .basquiat-top-sketch {
+      animation: none;
+    }
+    .ts-draw {
+      stroke-dashoffset: 0;
+      animation: none;
+    }
+  }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+  .anim-bird, .anim-breathe, .vinilo-gira, .corcheas { animation: none; }
+  .revela { opacity: 1; transform: none; transition: none; }
+}
+@media print { #fondo-vivo, .bnav, .pie-sitio, body::before { display: none; } }

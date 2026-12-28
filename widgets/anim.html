@@ -2,7 +2,10 @@
 <style>
 /* animaciones SVG (widgets/anim.html) */
 .ot-widget svg.anim-svg { display: block; width: 100%; height: auto; overflow: visible; user-select: none; -webkit-user-select: none; }
-.ot-widget svg.anim-svg text { font-family: 'Poppins', 'Helvetica Neue', sans-serif; }
+.ot-widget svg.anim-svg text { font-family: 'Space Grotesk', system-ui, sans-serif; }
+.ot-widget svg.anim-svg .mano text { font-family: Caveat, cursive; }
+/* Trazo a mano: cada forma chica lleva el filtro por separado, así redibujarla en cada cuadro sale barato. */
+.ot-widget svg.anim-svg :is(rect, circle):not(.liso) { filter: url(#oilstick); }
 @media (max-width: 700px) { .ot-widget svg.anim-svg { min-width: 640px; } }
 </style>
 <script>
@@ -25,7 +28,7 @@
      const K = window.OTK, A = window.OTA, C = A.C;
      K.register('nombre', root => {            // mismo nombre que data-widget en slides.qmd/blog.qmd
        const S = A.svg(root, 1100, 560);       // reemplaza el <canvas> del qmd por un <svg viewBox>
-       A.cuandoFuentes(() => {                 // medir textos con Poppins ya cargada
+       A.cuandoFuentes(() => {                 // medir textos con las fuentes ya cargadas
          // 1. dibujar todo el estado inicial con A.el / A.texto / A.vector / A.mapa / A.red …
          //    y fijar los valores iniciales (opacidad, A.tr(…)) antes de armar la timeline.
          // 2. una timeline pausada con un rótulo por parada: 's0' (estado inicial) … 'sN' (final).
@@ -58,11 +61,11 @@
    A.el(tag, attrs, padre)   crea un elemento SVG
    A.tr(x, y, sx=1, sy=sx)   'translate(x,y) scale(sx,sy)' (formato fijo para interpolar con GSAP)
    A.svg(root, w, h)         <svg class="anim-svg" viewBox="0 0 w h"> en lugar del canvas; S.defs, S.uid(p)
-   A.medir(s, size, weight)  ancho de un texto en Poppins (canvas)
+   A.medir(s, size, weight)  ancho de un texto en Space Grotesk (canvas)
    A.tex(padre, src, x, y, o)    fórmula compilada como <svg> anidado con su línea de base en y.
                                  o: { size, color, anchor: 'start'|'middle'|'end' }. Devuelve <g> con .ancho
    A.texto(padre, s, x, y, o)    texto con fórmulas entre signos de pesos (cada pieza es un nodo aparte).
-                                 o: { size, weight, color, anchor, italic }. Devuelve <g> con .ancho
+                                 o: { size, weight, color, anchor, italic, mano (Caveat) }. Devuelve <g> con .ancho
    A.formula(padre, piezas, estados, o)   fórmula por piezas que se reacomoda entre estados:
                                  piezas = { clave: fuente TeX }, estados = [[claves], …],
                                  o: { cx, y, size, color: { clave: col }, gap: { clave: px } }.
@@ -124,8 +127,8 @@
 
   // ------------------------------------------------------------ textos y fórmulas
   const ctx2 = document.createElement('canvas').getContext('2d');
-  function medir(s, size = 19, weight = '400', italic) {
-    ctx2.font = (italic ? 'italic ' : '') + weight + ' ' + size + 'px ' + K.FONT;
+  function medir(s, size = 19, weight = '400', italic, font) {
+    ctx2.font = (italic ? 'italic ' : '') + weight + ' ' + size + 'px ' + (font || K.FONT);
     return ctx2.measureText(s).width;
   }
   const texInfo = src => (window.OTK_TEX || {})[src];
@@ -149,16 +152,16 @@
   // texto con fórmulas: 'Sale $s_y$ por bloque' → <g> con <text> y <svg> anidados
   function texto(padre, s, x, y, o = {}) {
     const size = o.size || 19, weight = String(o.weight || '400'), color = o.color || C.text;
-    const g = el('g', {}, padre);
+    const font = o.mano ? 'Caveat, cursive' : undefined, g = el('g', { class: o.mano ? 'mano' : undefined }, padre);
     const partes = String(s).split('$');
-    const anchos = partes.map((p, i) => (i % 2 ? texAncho(p, size) : medir(p, size, weight, o.italic)));
+    const anchos = partes.map((p, i) => (i % 2 ? texAncho(p, size) : medir(p, size, weight, o.italic, font)));
     const total = anchos.reduce((a, b) => a + b, 0);
     let cx = o.anchor === 'middle' ? x - total / 2 : o.anchor === 'end' ? x - total : x;
     partes.forEach((p, i) => {
       if (i % 2) tex(g, p, cx, y, { size, color });
       else if (p.trim()) {
         const lead = p.length - p.trimStart().length;
-        const t = el('text', { x: fmt(cx + (lead ? medir(p.slice(0, lead), size, weight, o.italic) : 0)), y: fmt(y),
+        const t = el('text', { x: fmt(cx + (lead ? medir(p.slice(0, lead), size, weight, o.italic, font) : 0)), y: fmt(y),
           'font-size': size, 'font-weight': weight, fill: color, 'font-style': o.italic ? 'italic' : null }, g);
         t.textContent = p.trim();
       }
@@ -294,8 +297,8 @@
   })();
 
   function cuandoFuentes(fn) {
-    if (!document.fonts || document.fonts.status === 'loaded') fn();
-    else document.fonts.ready.then(fn);
+    if (!document.fonts) return fn();
+    Promise.all(['400 20px "Space Grotesk"', '700 20px "Space Grotesk"', '700 20px Caveat'].map(f => document.fonts.load(f))).then(fn, fn);
   }
 
   // ------------------------------------------------------------ navegación por paradas
@@ -340,7 +343,7 @@
       const anima = !inmediato && n === P.i + 1 && !reducido();
       if (tw) { tw.kill(); tw = null; }
       if (anima) {
-        tl.seek('s' + P.i, true);           // si la parada anterior seguía animando, se completa de golpe
+        tl.seek('s' + P.i, false);          // si la parada anterior seguía animando, se completa de golpe
         const desde = P.i;
         P.i = n; P.from = desde; P.to = n; P.t = desde;
         tw = tl.tweenTo('s' + n, {
@@ -350,7 +353,7 @@
         P.dur = Math.max(1, tw.duration() * 1000);
       } else {
         P.i = n; P.from = P.to = P.t = n; P.dur = 0;
-        tl.seek('s' + n, true);
+        tl.seek('s' + n, false);              // con eventos: si no, los números que cuentan quedan en 0
       }
       pinta();
     }

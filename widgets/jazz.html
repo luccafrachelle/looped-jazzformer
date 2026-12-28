@@ -5,18 +5,19 @@
 (function () {
   const K = window.OTK, A = window.OTA, D = window.JAZZ, { C, clamp, alfa, ease } = K, { el, tr } = A;
   const COL = { G8: C.grey2, L4: C.coralD, G20: C.blue, Lr: C.teal };
+  const TRAZO = { stroke: C.navy, 'stroke-width': 1.6 };      // contorno de tinta de los bloques
   const num = (x, n) => x.toFixed(n).replace('.', ',').replace('-', '−');
   const oculto = g => { g.style.opacity = 0; return g; };
   const linea = (p, x1, y1, x2, y2, color, lw = 1, dash) => el('line', { x1, y1, x2, y2, stroke: color, 'stroke-width': lw, 'stroke-dasharray': dash, 'stroke-linecap': 'round' }, p);
   const nueva = () => gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
   const figura = (nombre, h, dibujar) => K.register(nombre, root => { const S = A.svg(root, 1100, h); A.cuandoFuentes(() => dibujar(root, S)); });
-  const titulos = (S, t) => { const R = A.rotulos(S, t, { x: 20, y: 34, size: 21, weight: '600', color: C.navy }); R.set(0); return R; };
+  const titulos = (S, t) => { const R = A.rotulos(S, t, { x: 20, y: 36, size: 30, weight: '700', color: C.blue, mano: true }); R.set(0); return R; };
   // número que cuenta: el estado vive en la línea de tiempo, así que también funciona al volver atrás
   const contar = (tl, nodo, de, a, fmt, at, dur) => { const o = { v: de }; tl.to(o, { v: a, duration: dur, onUpdate() { nodo.textContent = fmt(o.v); } }, at); };
 
   // ============================================================ bucle: de 8 capas a 20, y de ahí a 4 que se repiten
   figura('bucle', 520, (root, S) => {
-    const Y = 108, BH = 70, LY = 212, YV = 272, NUC = ['#ce5553', '#f28482', '#e0a100', '#2a9d8f'], BORDE = '#5b6b8c';
+    const Y = 108, BH = 70, LY = 212, YV = 272, NUC = ['#d63222', '#e09f00', '#2f7a57', '#c73668'], BORDE = '#6b6459';
     const L8 = { w: 62, x: k => 550 + (k - 3.5) * 78 }, L20 = { w: 40, x: k => 550 + (k - 9.5) * 51 };
     const head = titulos(S, [
       'G8: ocho capas, cada una con sus propios pesos',
@@ -27,7 +28,7 @@
       'Desenrollado, el recorrido es de veinte capas con los pesos de ocho',
       'L4 pesa como G8 y trabaja como G20']);
     // bucle y reinyección de la entrada, detrás de los bloques
-    const marco = oculto(el('rect', { x: L8.x(2) - 41, y: Y - 10, width: L8.x(5) - L8.x(2) + 82, height: BH + 20, rx: 14, fill: alfa(C.coral, 0.1), stroke: C.coralD, 'stroke-width': 2, 'stroke-dasharray': '6 5' }, S));
+    const marco = oculto(el('rect', { x: L8.x(2) - 41, y: Y - 10, width: L8.x(5) - L8.x(2) + 82, height: BH + 20, rx: 14, class: 'liso', fill: alfa(C.coral, 0.14), stroke: C.coralD, 'stroke-width': 2, 'stroke-dasharray': '6 5' }, S));
     const pista = oculto(el('path', { d: `M${L8.x(5)},${LY} Q${L8.x(5) + 34},${LY} ${L8.x(5) + 34},${(LY + YV) / 2} T${L8.x(5)},${YV} H${L8.x(2)} Q${L8.x(2) - 34},${YV} ${L8.x(2) - 34},${(LY + YV) / 2} T${L8.x(2)},${LY}`, fill: 'none', stroke: alfa(C.coralD, 0.45), 'stroke-width': 2.5, 'stroke-dasharray': '2 7', 'stroke-linecap': 'round' }, S));
     const rein = oculto(el('g', {}, S));
     A.flecha(rein, `M${L8.x(1)},${Y - 4} C${L8.x(1)},${Y - 44} ${L8.x(2)},${Y - 44} ${L8.x(2)},${Y - 14}`, C.teal, { lw: 2.5, dash: '5 4' });
@@ -35,9 +36,9 @@
 
     const B = [...Array(20)].map((_, i) => {
       const g = el('g', { transform: tr(i < 8 ? L8.x(i) : L20.x(i), Y) }, S), w = i < 8 ? L8.w : L20.w;
-      const r = el('rect', { x: -w / 2, y: 0, width: w, height: BH, rx: 8, fill: COL.G8 }, g);
-      const t = s => el('text', { x: 0, y: BH / 2 + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 600, fill: '#fff' }, g).textContent = s;
-      t(String(i + 1)); const a = g.lastChild; t(i < 8 ? ['E1', 'E2', 'A', 'B', 'C', 'D', 'S1', 'S2'][i] : 'ABCD'[i % 4]); const b = oculto(g.lastChild);
+      const r = el('rect', { x: -w / 2, y: 0, width: w, height: BH, rx: 5, fill: COL.G8, ...TRAZO }, g), claro = NUC[1] !== (i < 2 || i === 6 || i === 7 ? BORDE : NUC[i < 8 ? i - 2 : i % 4]);
+      const t = (s, f = C.white) => el('text', { x: 0, y: BH / 2 + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: f }, g).textContent = s;
+      t(String(i + 1)); const a = g.lastChild; t(i < 8 ? ['E1', 'E2', 'A', 'B', 'C', 'D', 'S1', 'S2'][i] : 'ABCD'[i % 4], claro ? C.white : C.navy); const b = oculto(g.lastChild);
       if (i > 7) oculto(g);
       return { g, r, a, b, col: i < 2 || i === 6 || i === 7 ? BORDE : NUC[i < 8 ? i - 2 : i % 4] };
     });
@@ -57,7 +58,7 @@
       ['G8', 'L4', 'G20'].forEach(a => {
         const y = 354 + filaY[a] * 42, w = 330 * D.costo[a][k] / max;
         const g = oculto(el('g', {}, S)); A.texto(g, a, x, y + 21, { size: 18, weight: '700', color: COL[a] });
-        const r = el('rect', { x: x + 50, y, width: 0, height: 28, rx: 5, fill: COL[a] }, g), n = A.texto(g, num(D.costo[a][k], dec), x + 60 + w, y + 21, { size: 18, weight: '600', color: C.navy });
+        const r = el('rect', { x: x + 50, y, width: 0, height: 28, rx: 3, fill: COL[a], ...TRAZO }, g), n = A.texto(g, num(D.costo[a][k], dec), x + 60 + w, y + 21, { size: 18, weight: '600', color: C.navy });
         (barras[a] = barras[a] || []).push({ g, r, n, w });
       });
     });
@@ -133,24 +134,24 @@
   figura('tokens', 480, (root, S) => {
     const NOM = ['do', 'do♯', 're', 're♯', 'mi', 'fa', 'fa♯', 'sol', 'sol♯', 'la', 'la♯', 'si'], nota = p => NOM[p % 12] + ' ' + (Math.floor(p / 12) - 1);
     const N = [{ p: 57, v: 66, d: 0.38, t: 0 }, { p: 69, v: 66, d: 0.38, t: 0 }, { p: 76, v: 76, d: 0.40, t: 0.38 }, { p: 57, v: 60, d: 0.38, t: 0.48 }];
-    const COLT = { p: C.coralD, v: '#b98500', d: C.teal, t: C.blue }, TOK = []; let previo = 0;
+    const COLT = { p: C.coralD, v: '#9a6b00', d: C.teal, t: C.blue }, TOK = []; let previo = 0;
     N.forEach((n, i) => { if (n.t > previo) TOK.push({ k: 't', i, s: '+' + num(n.t - previo, 2), de: previo, a: n.t }); previo = n.t; TOK.push({ k: 'p', i, s: nota(n.p) }, { k: 'v', i, s: String(n.v) }, { k: 'd', i, s: num(n.d, 2) }); });
     const X = 100, PW = 950, PY = 64, PH = 200, xt = t => X + PW * t / 0.95, yp = p => PY + PH - 26 - (p - 55) * 7, TW = 62, G = 9, SY = 348, xs = i => (1100 - TOK.length * TW - (TOK.length - 1) * G) / 2 + i * (TW + G) + TW / 2;
     const head = titulos(S, ['Esto es lo que toca el pianista. El modelo necesita leerlo como una fila de fichas', 'Primera ficha: qué tecla se toca', 'Segunda: con cuánta fuerza', 'Tercera: cuánto tiempo suena', 'Otra nota al mismo tiempo: otras tres fichas, y ninguna de tiempo', 'Ahora hay que avanzar: una ficha dice cuántos segundos', 'Y sigue la nota que toca ahí', 'La cuarta llega una décima después', 'Entrenar es tapar la próxima ficha y pedirle que la adivine con las anteriores']);
-    el('rect', { x: X, y: PY, width: PW, height: PH, rx: 8, fill: '#fafafc', stroke: C.grid }, S);
+    el('rect', { x: X, y: PY, width: PW, height: PH, rx: 4, class: 'liso', fill: '#f6efe3', stroke: C.grid }, S);
     for (let i = 0; i < 10; i++) { linea(S, xt(i / 10), PY, xt(i / 10), PY + PH, C.grid); A.texto(S, num(i / 10, 1) + ' s', xt(i / 10), PY + PH + 24, { size: 16, color: C.grey2, anchor: 'middle' }); }
     const M = N.map(n => {
       const g = el('g', {}, S), w = xt(n.t + n.d) - xt(n.t);
       const base = el('rect', { x: xt(n.t), y: yp(n.p) - 12, width: w - 3, height: 24, rx: 6, fill: C.grey, 'fill-opacity': 0.22 }, g);
-      const r = oculto(el('rect', { x: xt(n.t), y: yp(n.p) - 12, width: 14, height: 24, rx: 6, fill: C.coralD, 'fill-opacity': 0.35 }, g));
+      const r = oculto(el('rect', { x: xt(n.t), y: yp(n.p) - 12, width: 14, height: 24, rx: 4, fill: C.coralD, 'fill-opacity': 0.35, ...TRAZO }, g));
       const s = oculto(A.texto(g, nota(n.p), xt(n.t) + 10, yp(n.p) + 6, { size: 16, weight: '700', color: C.navy }));
       return { g, base, r, s, w: w - 3, n };
     });
-    TOK.forEach((_, i) => el('rect', { x: xs(i) - TW / 2, y: SY - 24, width: TW, height: 48, rx: 9, fill: '#fff', stroke: C.grid, 'stroke-width': 1.5 }, S));
+    TOK.forEach((_, i) => el('rect', { x: xs(i) - TW / 2, y: SY - 24, width: TW, height: 48, rx: 6, fill: C.white, stroke: C.grid, 'stroke-width': 1.5 }, S));
     const arcos = oculto(el('g', {}, S)), u = TOK.length - 1;
     const pa = TOK.slice(0, u).map((_, i) => { const p = A.flecha(arcos, `M${xs(i)},${SY + 28} Q${(xs(i) + xs(u)) / 2},${SY + 44 + (u - i) * 5.4} ${xs(u)},${SY + 30}`, C.blue, { lw: 1.6, punta: false }); p.setAttribute('stroke-opacity', 0.5); p.setAttribute('stroke-dasharray', '1 1'); p.setAttribute('stroke-dashoffset', 1); return p; });
-    const F = TOK.map(q => { const g = oculto(el('g', {}, S)); el('rect', { x: -TW / 2, y: -24, width: TW, height: 48, rx: 9, fill: COLT[q.k] }, g); A.texto(g, q.s, 0, 6, { size: 17, weight: '700', color: '#fff', anchor: 'middle' }); return g; });
-    const tapa = oculto(el('g', {}, S)); el('rect', { x: xs(u) - TW / 2, y: SY - 24, width: TW, height: 48, rx: 9, fill: C.navy }, tapa); A.texto(tapa, '?', xs(u), SY + 9, { size: 26, weight: '700', color: '#fff', anchor: 'middle' });
+    const F = TOK.map(q => { const g = oculto(el('g', {}, S)); el('rect', { x: -TW / 2, y: -24, width: TW, height: 48, rx: 6, fill: COLT[q.k], ...TRAZO }, g); A.texto(g, q.s, 0, 6, { size: 17, weight: '700', color: C.white, anchor: 'middle' }); return g; });
+    const tapa = oculto(el('g', {}, S)); el('rect', { x: xs(u) - TW / 2, y: SY - 24, width: TW, height: 48, rx: 9, fill: C.navy }, tapa); A.texto(tapa, '?', xs(u), SY + 9, { size: 26, weight: '700', color: C.white, anchor: 'middle' });
     const ley = el('g', {}, S); let lx = 100;
     [['p', 'altura'], ['v', 'fuerza (0 a 127)'], ['d', 'duración (s)'], ['t', 'espera (s)']].forEach(([k, s]) => { el('rect', { x: lx, y: 443, width: 16, height: 16, rx: 4, fill: COLT[k] }, ley); lx += 26 + A.texto(ley, s, lx + 24, 457, { size: 17, color: C.navy }).ancho + 32; });
     const flecha = TOK.map(q => q.k === 't' ? oculto(A.flecha(S, [[xt(q.de), PY + PH - 9], [xt(q.a) - 4, PY + PH - 9]], C.blue, { lw: 3.5 })) : null);
@@ -208,15 +209,15 @@
       const a = aud(), t = a.currentTime, icono = a.paused ? 'Reproducir' : 'Pausar'; if (btn.title !== icono) { btn.innerHTML = a.paused ? K.ICON_PLAY : K.ICON_PAUSE; btn.title = icono; btn.setAttribute('aria-label', icono); }
       entra = Math.min(1, entra + dt / 1600); mezcla = Math.min(1, mezcla + dt / 450); viva += ((t > 0 && !a.ended ? 1 : 0) - viva) * (1 - Math.exp(-dt / 200));
       ctx.clearRect(0, 0, W, H);
-      caja(ctx, X, PY, PW, PH, { r: 0, fill: '#fafafc' }); caja(ctx, X, PY, xt(PRE) - X, PH, { r: 0, fill: '#eef0f5' });
+      caja(ctx, X, PY, PW, PH, { r: 0, fill: '#f6efe3' }); caja(ctx, X, PY, xt(PRE) - X, PH, { r: 0, fill: '#e9decd' });
       for (let p = 24; p <= 108; p += 12) caja(ctx, X, yp(p) - KH / 2, PW, 1, { r: 0, fill: C.grid });
       for (let s = 0; s <= 48; s += 8) text(ctx, s + ' s', clamp(xt(s), X + 8, W - 22), H - 10, { color: C.grey2, size: 15, align: 'center' });
       text(ctx, 'pianista', X + (xt(PRE) - X) / 2, 32, { color: C.grey2, size: 17, weight: '600', align: 'center' });
       text(ctx, 'de acá en más toca ' + m, xt(PRE) + 12, 32, { color: COL[m], size: 17, weight: '700' });
       const teclas = new Set(); if (mezcla < 1 && antes) notas(antes.id, antes.m, 0, 1 - mezcla); notas(id(), m, t, mezcla, teclas);
-      caja(ctx, 4, PY, X - 8, PH, { r: 0, fill: '#fff', stroke: C.grid, lw: 1 });                 // teclado
+      caja(ctx, 4, PY, X - 8, PH, { r: 0, fill: C.white, stroke: C.navy, lw: 1.3 });                 // teclado
       for (let p = 21; p <= 108; p++) { const n = NEGRA.includes(p % 12), y = yp(p) - KH / 2, on = teclas.has(p);
-        if (!n && (p % 12 === 0 || p % 12 === 5)) caja(ctx, 4, y + KH, X - 8, 0.8, { r: 0, fill: '#c9ccd6' });
+        if (!n && (p % 12 === 0 || p % 12 === 5)) caja(ctx, 4, y + KH, X - 8, 0.8, { r: 0, fill: '#cdbfab' });
         if (n || on) caja(ctx, 4, y, n ? 26 : X - 8, KH, { r: 0.5, fill: on ? C.red : C.navy }); }
       ctx.strokeStyle = C.navy; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(xt(PRE), PY - 6); ctx.lineTo(xt(PRE), PY + PH); ctx.stroke(); ctx.setLineDash([]);
       const xc = xt(t); if (t > 0) { const g = ctx.createLinearGradient(xc - 60, 0, xc, 0); g.addColorStop(0, alfa(C.red, 0)); g.addColorStop(1, alfa(C.red, 0.16)); ctx.fillStyle = g; ctx.fillRect(Math.max(X, xc - 60), PY, xc - Math.max(X, xc - 60), PH); }
@@ -231,15 +232,15 @@
   figura('recupera', 450, (root, S) => {
     const X = 330, PW = 640, x = v => X + PW * v, NOM = { pre: ['Piano de todo tipo', 'el preentrenamiento'], ft: ['Jazz', 'después del ajuste'], scr: ['Sólo jazz, desde cero', 'G8 con una sola semilla'] }, YF = { pre: 130, ft: 245, scr: 360 };
     const head = titulos(S, ['En jazz, G20 gasta 0,26 bits menos por nota que G8. Esa es la distancia a recorrer', 'L4 pesa lo mismo que G8. ¿Hasta dónde llega sólo por repetir?', 'Recorre el 61 % del camino', 'Con piano de todo tipo llega a la mitad; entrenando sólo con jazz, al 54 %', 'Para comparar: lo que se esperaría en modelos de texto de este tamaño']);
-    const banda = oculto(el('g', {}, S)); el('rect', { x: x(0.36), y: 78, width: PW * 0.17, height: 326, rx: 8, fill: C.teal, 'fill-opacity': 0.14 }, banda); A.texto(banda, 'en texto', x(0.445), 430, { size: 17, weight: '600', color: C.teal, anchor: 'middle' });
+    const banda = oculto(el('g', {}, S)); el('rect', { x: x(0.36), y: 78, width: PW * 0.17, height: 326, rx: 8, class: 'liso', fill: C.teal, 'fill-opacity': 0.14 }, banda); A.texto(banda, 'en texto', x(0.445), 430, { size: 17, weight: '600', color: C.teal, anchor: 'middle' });
     const F = {};
     D.rec.forEach(q => {
       const g = el('g', { transform: tr(0, YF[q.id]) }, S); if (q.id !== 'ft') oculto(g);
       A.texto(g, NOM[q.id][0], 20, 0, { size: 19, weight: '600', color: C.navy }); A.texto(g, NOM[q.id][1], 20, 24, { size: 16, color: C.grey2 });
       linea(g, x(0), 0, x(1), 0, C.grid, 8); const br = el('line', { x1: x(0), y1: 0, x2: x(0), y2: 0, stroke: COL.L4, 'stroke-width': 8, 'stroke-linecap': 'round' }, g); oculto(br);
-      [['G8', 0], ['G20', 1]].forEach(([a, v]) => { el('circle', { cx: x(v), cy: 0, r: 11, fill: COL[a], stroke: '#fff', 'stroke-width': 2 }, g); A.texto(g, a, x(v), -22, { size: 18, weight: '700', color: COL[a], anchor: 'middle' }); A.texto(g, num(q.bpn[a], 2), x(v), 36, { size: 17, color: COL[a], anchor: 'middle' }); });
+      [['G8', 0], ['G20', 1]].forEach(([a, v]) => { el('circle', { cx: x(v), cy: 0, r: 11, fill: COL[a], stroke: C.navy, 'stroke-width': 1.6 }, g); A.texto(g, a, x(v), -22, { size: 18, weight: '700', color: COL[a], anchor: 'middle' }); A.texto(g, num(q.bpn[a], 2), x(v), 36, { size: 17, color: COL[a], anchor: 'middle' }); });
       const ic = oculto(el('g', {}, g)); [q.lo, q.hi].forEach(v => linea(ic, x(v), -15, x(v), 15, C.navy, 2)); linea(ic, x(q.lo), 0, x(q.hi), 0, C.navy, 2);
-      const p = oculto(el('g', { transform: tr(x(0), 0) }, g)); el('circle', { cx: 0, cy: 0, r: 13, fill: COL.L4, stroke: '#fff', 'stroke-width': 2.5 }, p);
+      const p = oculto(el('g', { transform: tr(x(0), 0) }, g)); el('circle', { cx: 0, cy: 0, r: 13, fill: COL.L4, stroke: C.navy, 'stroke-width': 1.8 }, p);
       const b = A.texto(p, num(q.bpn.L4, 2), 0, 38, { size: 17, weight: '600', color: COL.L4, anchor: 'middle' });
       const n = A.texto(p, 'L4', 0, -22, { size: 18, weight: '700', color: COL.L4, anchor: 'middle' }), pc = oculto(el('text', { x: 0, y: -22, 'text-anchor': 'middle', 'font-size': 23, 'font-weight': 700, fill: COL.L4 }, p)); pc.textContent = '0 %';
       F[q.id] = { g, br, ic, p, n, pc, b, q };
@@ -266,13 +267,13 @@
     const ref = ['G8', 'G20'].map(a => { const g = el('g', { transform: tr(0, y(ft[a], 0)) }, S); linea(g, X, 0, X + PW, 0, COL[a], 2.2, '9 7'); A.texto(g, a, X + PW - 4, a === 'G20' ? 22 : -10, { size: 18, weight: '700', color: COL[a], anchor: 'end' }); return { g, a }; });
     const id = S.uid('clip'), clip = el('rect', { x: X, y: PY - 20, width: 0, height: PH + 40 }, el('clipPath', { id }, S.defs)), gl = el('g', { 'clip-path': `url(#${id})` }, S);
     const curva = el('path', { d: camino(D.Lr, 0), fill: 'none', stroke: COL.Lr, 'stroke-width': 3.5, 'stroke-linejoin': 'round' }, gl);
-    const pts = D.Lr.map(([r, v]) => oculto(el('circle', { cx: xr(r), cy: y(v, 0), r: 7, fill: COL.Lr, stroke: '#fff', 'stroke-width': 2 }, S)));
+    const pts = D.Lr.map(([r, v]) => oculto(el('circle', { cx: xr(r), cy: y(v, 0), r: 7, fill: COL.Lr, stroke: C.navy, 'stroke-width': 1.6 }, S)));
     const lLr = oculto(el('g', { transform: tr(xr(1) + 18, y(Lr[1], 0) + 4) }, S)); A.texto(lLr, 'Lr', 0, 0, { size: 20, weight: '700', color: COL.Lr });
     const dos = oculto(el('circle', { cx: xr(2), cy: y(Lr[2], 0), r: 15, fill: 'none', stroke: C.red, 'stroke-width': 3 }, S)), llano = oculto(el('g', {}, S)); const yl = y(12.034, 0) + 26; el('path', { d: `M${xr(6)},${yl - 8} v8 H${xr(24)} v-8`, fill: 'none', stroke: C.red, 'stroke-width': 2.5 }, llano);
     const d4 = D.L4.filter(q => q[0] !== 4), i4 = D.L4.findIndex(q => q[0] === 4);
     const ram = [D.L4.slice(0, i4 + 1).reverse(), D.L4.slice(i4)].map(d => { const p = oculto(el('path', { d: camino(d, 1), fill: 'none', stroke: COL.L4, 'stroke-width': 3.5, pathLength: 1, 'stroke-dasharray': '1 1', 'stroke-dashoffset': 1, 'stroke-linejoin': 'round' }, S)); return p; });
-    const p4 = oculto(el('g', { transform: tr(xr(4), y(L4[4], 0)) }, S)); el('circle', { cx: 0, cy: 0, r: 10, fill: COL.L4, stroke: '#fff', 'stroke-width': 2 }, p4); A.texto(p4, 'L4', 0, 32, { size: 19, weight: '700', color: COL.L4, anchor: 'middle' });
-    const o4 = d4.map(([r, v]) => { const g = oculto(el('g', { transform: tr(xr(4), y(L4[4], 1), 0.4) }, S)); el('circle', { cx: 0, cy: 0, r: 8, fill: COL.L4, stroke: '#fff', 'stroke-width': 2 }, g); A.texto(g, num(v, 2), r < 4 ? 16 : 0, r < 4 ? 6 : -16, { size: 17, weight: '600', color: COL.L4, anchor: r < 4 ? 'start' : 'middle' }); return { g, r, v }; });
+    const p4 = oculto(el('g', { transform: tr(xr(4), y(L4[4], 0)) }, S)); el('circle', { cx: 0, cy: 0, r: 10, fill: COL.L4, stroke: C.navy, 'stroke-width': 1.6 }, p4); A.texto(p4, 'L4', 0, 32, { size: 19, weight: '700', color: COL.L4, anchor: 'middle' });
+    const o4 = d4.map(([r, v]) => { const g = oculto(el('g', { transform: tr(xr(4), y(L4[4], 1), 0.4) }, S)); el('circle', { cx: 0, cy: 0, r: 8, fill: COL.L4, stroke: C.navy, 'stroke-width': 1.6 }, g); A.texto(g, num(v, 2), r < 4 ? 16 : 0, r < 4 ? 6 : -16, { size: 17, weight: '600', color: COL.L4, anchor: r < 4 ? 'start' : 'middle' }); return { g, r, v }; });
 
     const tl = nueva(); tl.addLabel('s0', 0); let at = 0; const paso = n => { at = tl.duration(); tl.addLabel('s' + n, at); };
     head.a(tl, 1, at); tl.to(clip, { attr: { width: PW + 10 }, duration: 2.4, ease: 'power1.inOut' }, at + 0.5).to(lLr, { opacity: 1, duration: 0.3 }, at + 0.8);
@@ -301,24 +302,24 @@
   figura('armonia', 430, (root, S) => {
     const h = D.h5, head = titulos(S, ['Lr puede parar cuando su predicción deja de cambiar. ¿En qué fichas da más vueltas?', 'La altura y la espera le llevan más vueltas que la fuerza', 'Ahora la armonía. Para darlo por bueno, yo pedía que el efecto llegara a la franja verde', 'Las tres semillas quedan a mitad de camino', 'En bruto, las notas con más movimiento armónico usan 0,15 vueltas más', 'Pero entre notas igual de difíciles de predecir, la diferencia se da vuelta']);
     const E1 = el('g', {}, S), U = 150, bx = 150;
-    const filas = [['pitch', 'altura', C.coralD], ['time', 'espera', C.blue], ['dur', 'duración', C.teal], ['vel', 'fuerza', '#b98500']].map(([k, s, c], i) => {
+    const filas = [['pitch', 'altura', C.coralD], ['time', 'espera', C.blue], ['dur', 'duración', C.teal], ['vel', 'fuerza', '#9a6b00']].map(([k, s, c], i) => {
       const y = 82 + i * 76, v = h.vueltas[k]; A.texto(E1, s, bx - 20, y + 32, { size: 20, weight: '600', color: C.navy, anchor: 'end' });
       for (let j = 0; j < 5; j++) el('rect', { x: bx + j * U, y, width: U - 6, height: 46, rx: 8, fill: C.light }, E1);
-      const seg = [...Array(5)].map((_, j) => ({ r: el('rect', { x: bx + j * U, y, width: 0, height: 46, rx: 8, fill: c }, E1), w: clamp(v - j, 0, 1) * (U - 6) }));
+      const seg = [...Array(5)].map((_, j) => ({ r: el('rect', { x: bx + j * U, y, width: 0, height: 46, rx: 5, fill: c, ...TRAZO }, E1), w: clamp(v - j, 0, 1) * (U - 6) }));
       return { seg, n: oculto(A.texto(E1, num(v, 1), bx + 5 * U + 16, y + 33, { size: 24, weight: '700', color: c })) };
     });
     for (let j = 0; j < 5; j++) A.texto(E1, 'vuelta ' + (j + 1), bx + j * U + U / 2 - 3, 408, { size: 16, color: C.grey2, anchor: 'middle' });
     // coeficientes contra el mínimo
     const E2 = oculto(el('g', {}, S)), X = 170, PW = 820, x = v => X + PW * v / 0.06;
-    el('rect', { x: x(0.05), y: 76, width: x(0.06) - x(0.05), height: 254, rx: 6, fill: C.teal, 'fill-opacity': 0.18 }, E2); linea(E2, x(h.umbral), 76, x(h.umbral), 330, C.teal, 2.5, '7 6'); A.texto(E2, 'lo mínimo que pedía', x(h.umbral) - 12, 96, { size: 18, weight: '600', color: C.teal, anchor: 'end' });
+    el('rect', { x: x(0.05), y: 76, width: x(0.06) - x(0.05), height: 254, rx: 6, class: 'liso', fill: C.teal, 'fill-opacity': 0.18 }, E2); linea(E2, x(h.umbral), 76, x(h.umbral), 330, C.teal, 2.5, '7 6'); A.texto(E2, 'lo mínimo que pedía', x(h.umbral) - 12, 96, { size: 18, weight: '600', color: C.teal, anchor: 'end' });
     linea(E2, X, 330, X + PW, 330, C.grey, 1.5); for (let v = 0; v < 0.061; v += 0.01) A.texto(E2, num(v, 2), x(v), 356, { size: 16, color: C.grey2, anchor: 'middle' }); A.texto(E2, 'efecto del movimiento armónico (coeficiente estandarizado)', X + PW / 2, 390, { size: 17, color: C.grey2, anchor: 'middle' });
     const sem = h.coef.map((c, i) => { const y = 142 + i * 66; A.texto(E2, 'semilla ' + (i + 1), X - 20, y + 6, { size: 18, color: C.navy, anchor: 'end' }); linea(E2, X, y, X + PW, y, C.grid, 1.5);
       const est = el('line', { x1: X, x2: X, y1: y, y2: y, stroke: alfa(C.coralD, 0.35), 'stroke-width': 7, 'stroke-linecap': 'round' }, E2), ic = i ? null : oculto(el('g', {}, E2)); if (ic) { linea(ic, x(h.ic[0]), y, x(h.ic[1]), y, C.navy, 2.5); h.ic.forEach(v => linea(ic, x(v), y - 10, x(v), y + 10, C.navy, 2.5)); }
-      return { est, ic, c, y, p: el('circle', { cx: X, cy: y, r: 11, fill: C.coralD, stroke: '#fff', 'stroke-width': 2 }, E2) }; });
+      return { est, ic, c, y, p: el('circle', { cx: X, cy: y, r: 11, fill: C.coralD, stroke: C.navy, 'stroke-width': 1.6 }, E2) }; });
     // en bruto y a igual incertidumbre
     const E3 = oculto(el('g', {}, S)), xd = v => 550 + v * 2300; linea(E3, 150, 220, 950, 220, C.grid, 8); linea(E3, 550, 130, 550, 310, C.navy, 2, '5 5'); A.texto(E3, 'sin diferencia', 550, 342, { size: 17, color: C.navy, anchor: 'middle' });
     A.texto(E3, '← menos vueltas', 150, 270, { size: 18, color: C.grey2 }); A.texto(E3, 'más vueltas →', 950, 270, { size: 18, color: C.grey2, anchor: 'end' });
-    const tr3 = el('line', { x1: 550, x2: 550, y1: 220, y2: 220, stroke: C.coralD, 'stroke-width': 8, 'stroke-linecap': 'round' }, E3), pd = el('g', { transform: tr(550, 220) }, E3); el('circle', { cx: 0, cy: 0, r: 16, fill: C.coralD, stroke: '#fff', 'stroke-width': 3 }, pd);
+    const tr3 = el('line', { x1: 550, x2: 550, y1: 220, y2: 220, stroke: C.coralD, 'stroke-width': 8, 'stroke-linecap': 'round' }, E3), pd = el('g', { transform: tr(550, 220) }, E3); el('circle', { cx: 0, cy: 0, r: 16, fill: C.coralD, stroke: C.navy, 'stroke-width': 2 }, pd);
     const vd = el('text', { x: 0, y: -34, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: C.coralD }, pd); vd.textContent = '0,00'; const sg = v => (v > 0.004 ? '+' : '') + num(v, 2);
 
     const tl = nueva(); tl.addLabel('s0', 0); let at = 0; const paso = n => { at = tl.duration(); tl.addLabel('s' + n, at); };

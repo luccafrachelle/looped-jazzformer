@@ -22,7 +22,7 @@ Menos es mejor. L4 le gana al modelo de igual tamaño y recupera el 61 % de la v
 ## Estructura
 
 ```
-index.html                     portada; la arma scripts/portada.py desde scripts/portada.html
+index.html                     portada; la arma scripts/portada.py desde scripts/portada.html y estilo/partes/
 blog.qmd, informe.html         entrada de blog, HTML autocontenido (funciona sin internet)
 demo/                          página de la demo, sin compilación ni dependencias
   escena.js                    el disco (canvas)
@@ -40,7 +40,11 @@ scripts/
   version_demo.sh              pone la misma versión en los archivos de demo/ antes de publicar
   datos_widgets.py             arma widgets/datos.html desde experimento/results/
   muestras.py                  sintetiza audio/ desde las continuaciones generadas
-references.bib, estilo-*, fonts.css, fonts/
+estilo/                        lo que comparten las tres páginas; viene del portfolio
+  base.css, serif.css          paleta, botones, navegación y tipografías (fuentes/)
+  vivo.js                      fondo animado, paralaje y apariciones
+  partes/                      navegación, pie, filtros de trazo y dibujos en SVG
+references.bib, estilo-*
 experimento/                   el experimento completo
 ```
 
@@ -50,14 +54,16 @@ Requisitos: Quarto ≥ 1.7 y Python ≥ 3.12.
 
 ```bash
 python scripts/datos_widgets.py   # sólo si cambian los resultados o las muestras
+python scripts/portada.py         # si cambia algo de estilo/partes/ o scripts/portada.html
 quarto render blog.qmd
+scripts/version_demo.sh           # si cambia algo de demo/ o estilo/
 ```
 
 `scripts/muestras.py` necesita, además, el entorno del experimento, `scipy`, `lameenc` y archivos que no se versionan (ver [`experimento/README.md`](experimento/README.md)).
 
 ## Datos y licencias
 
-Los modelos se entrenaron con Aria-MIDI (CC BY-NC-SA 4.0) y PiJAMA (CC BY-NC 4.0). Los datos no se distribuyen. Los pesos están en [Hugging Face](https://huggingface.co/frachee/looped-jazzformer) con licencia CC BY-NC-SA 4.0, sólo para uso no comercial. Los primeros 8 segundos de cada muestra de audio son una síntesis de transcripciones de PiJAMA; el resto lo generan los modelos. Las tipografías Rubik y Poppins tienen licencia SIL OFL (`fonts/`).
+Los modelos se entrenaron con Aria-MIDI (CC BY-NC-SA 4.0) y PiJAMA (CC BY-NC 4.0). Los datos no se distribuyen. Los pesos están en [Hugging Face](https://huggingface.co/frachee/looped-jazzformer) con licencia CC BY-NC-SA 4.0, sólo para uso no comercial. Los primeros 8 segundos de cada muestra de audio son una síntesis de transcripciones de PiJAMA; el resto lo generan los modelos. Las tipografías Syne, Caveat, Space Grotesk, Space Mono y Source Serif 4 tienen licencia SIL OFL (`estilo/fuentes/`).
 
 ## Historial
 

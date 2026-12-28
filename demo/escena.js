@@ -4,11 +4,11 @@
 
 const TAU = Math.PI * 2, ARRIBA = -Math.PI / 2, HUECO = 0.2;     // HUECO: radianes entre el final y el principio
 const COLA = 250;                                                // el sonido corta las notas a 2,5 s del final (musica.js)
-const TINTA = "#16213e", CORAL = "#ce5553", GRIS = "#5f6675", BLANCO = "#ffffff";
-const COL_NOTA = ["#8b91a0", "#f28482"], FUERZA = [0.6, 0.78, 0.9, 1];
-const L4 = ["#ce5553", "#f28482", "#e0a106", "#2a9d8f"].map(rgb);
-const G8 = ["#3f4d6b", "#4a5978", "#566585", "#627192", "#6b7a9b", "#5c6b8c", "#4f5e7e", "#445371"].map(rgb);
-const TX_L4 = rgb(TINTA), FASES = ["quieto", "descargando", "leyendo", "generando", "sintetizando", "listo", "sonando", "error"];
+const TINTA = "#121110", BRAZO = "#d63222", BLANCO = "#fbf7f0", COBALTO = "#1e46b8", OCRE = "#e09f00"; // la paleta de estilo/base.css
+const COL_NOTA = ["#a89c8a", "#f0624d"], FUERZA = [0.6, 0.78, 0.9, 1];
+const L4 = ["#d63222", "#e09f00", "#2f7a57", "#c73668"].map(rgb);
+const G8 = ["#3b3732", "#4f4a42", "#5d574d", "#6b6459", "#746c60", "#645e53", "#544f46", "#443f39"].map(rgb);
+const TX_L4 = [BLANCO, TINTA, BLANCO, BLANCO], FASES = ["quieto", "descargando", "leyendo", "generando", "sintetizando", "listo", "sonando", "error"];
 const PASO = 0.17;                                               // segundos por capa en la etiqueta: cámara lenta
 // Proporciones: el lado del lienzo y, para lo que está adentro, el radio del disco o de la etiqueta.
 const CY = 0.53, RD = 0.45, R_ETI = 0.42, R_DENTRO = 0.475, R_FUERA = 0.925, R_AVANCE = 0.965;
@@ -23,6 +23,9 @@ const sale = (x) => 1 - (1 - lim(x)) ** 3;
 const rebota = (x) => { x = lim(x) - 1; return 1 + 2.3 * x * x * x + 1.3 * x * x; };
 const finDe = (n) => n.t + Math.min(n.d, COLA);
 const clave = (n) => n.t * 128 + n.p;
+
+// Pulso de la mano: cuánto se corre un trazo en cada ángulo. Se repite a cada vuelta, así que el círculo cierra.
+const pulso = (a, s = 0) => 0.5 * Math.sin(3 * a + s) + 0.3 * Math.sin(7 * a + 2.1 * s + 1) + 0.2 * Math.sin(17 * a + 3.7 * s);
 
 // Resorte con amortiguación crítica, exacto para cualquier dt.
 const resorte = (x) => ({
@@ -99,17 +102,22 @@ export function crearEscena(canvas, { reducido = false } = {}) {
     const c = doc?.createElement ? doc.createElement("canvas") : new OffscreenCanvas(1, 1), L = S * RD, m = 2;
     c.width = c.height = Math.ceil((L + m) * 2 * dpr);
     const g = c.getContext("2d"); g.scale(dpr, dpr); g.translate(L + m, L + m);
-    const circulo = (r, color) => { g.fillStyle = color; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill(); };
-    circulo(L, TINTA);
+    const trazo = (r, amp, s, a = 0, b = TAU) => { g.beginPath(); for (let i = 0, k = 180; i <= k; i++) { const t = a + (b - a) * i / k, q = r + amp * pulso(t, s); g.lineTo(q * Math.cos(t), q * Math.sin(t)); } };
+    const circulo = (r, color, amp, s) => { g.fillStyle = color; trazo(r, amp, s); g.fill(); };
+    circulo(L - S * 0.003, TINTA, S * 0.0022, 1);
+    g.strokeStyle = COBALTO; g.globalAlpha = 0.7; g.lineWidth = Math.max(1, S * 0.0025); trazo(L - S * 0.002, S * 0.0045, 4); g.stroke(); g.globalAlpha = 1; // segunda pasada, apurada
     g.fillStyle = "rgba(255,255,255,0.035)";                     // reflejo plano, a dos lados
     for (const a of [-2.55, 0.59]) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, L * R_FUERA, a, a + 0.42); g.closePath(); g.fill(); }
     const n = Math.max(8, Math.round(L * (R_FUERA - R_DENTRO) / 6));
     g.lineWidth = 1;
     for (let i = 0; i <= n; i++) {
-      g.strokeStyle = `rgba(255,255,255,${i % 4 ? 0.055 : 0.11})`;
-      g.beginPath(); g.arc(0, 0, L * (R_DENTRO + (R_FUERA - R_DENTRO) * i / n), 0, TAU); g.stroke();
+      g.strokeStyle = `rgba(251,247,240,${i % 4 ? 0.07 : 0.15})`; // surcos de tiza, con la mano que se levanta
+      g.setLineDash(i % 4 ? [L * 0.5, L * 0.03, L * 0.21, L * 0.05] : []); g.lineDashOffset = i * L * 0.37;
+      trazo(L * (R_DENTRO + (R_FUERA - R_DENTRO) * i / n), S * 0.0011, i * 1.7); g.stroke();
     }
-    circulo(L * R_ETI, BLANCO);
+    g.setLineDash([]); g.lineCap = "round"; g.lineWidth = Math.max(1, S * 0.0022);
+    for (const [r, a, b, c] of [[0.955, 0.3, 1.5, OCRE], [0.95, 3.5, 4.1, COBALTO], [0.452, 2.2, 3.7, OCRE]]) { g.strokeStyle = c; g.globalAlpha = 0.6; trazo(L * r, S * 0.002, r * 9, a, b); g.stroke(); }
+    g.globalAlpha = 1; circulo(L * R_ETI, BLANCO, S * 0.0018, 2);
     base = { c, lado: (L + m) * 2 };
   }
 
@@ -154,9 +162,9 @@ export function crearEscena(canvas, { reducido = false } = {}) {
     if (l > 0.001) { ctx.strokeStyle = fase === "descargando" ? COL_NOTA[1] : BLANCO; ctx.beginPath(); arco(r, a, a + l); ctx.stroke(); }
   }
 
-  function letra(s, x, y, tam, peso, color, max) {
-    ctx.font = `${peso} ${tam}px Rubik, sans-serif`; ctx.fillStyle = color;
-    if (max) { const m = ctx.measureText(s).width; if (m > max) ctx.font = `${peso} ${tam * max / m}px Rubik, sans-serif`; }
+  function letra(s, x, y, tam, peso, color, max, tipo = "\"Space Grotesk\", sans-serif") {
+    ctx.font = `${peso} ${tam}px ${tipo}`; ctx.fillStyle = color;
+    if (max) { const m = ctx.measureText(s).width; if (m > max) ctx.font = `${peso} ${tam * max / m}px ${tipo}`; }
     ctx.fillText(s, x, y);
   }
 
@@ -170,7 +178,9 @@ export function crearEscena(canvas, { reducido = false } = {}) {
       const crece = rebota(arma * 1.6 - i / n * 0.6), sube = i === activo ? 0.045 : 0, r0 = E * (0.61 - sube * 0.4), r1 = E * (0.61 + 0.25 * crece + sube);
       if (r1 <= r0) return;
       ctx.fillStyle = color; ctx.globalAlpha = lim(arma * 3) * (corriendo && i !== activo ? 1 - 0.45 * corriendo : 1);
-      ctx.beginPath(); ctx.arc(0, 0, r1, medioAng - abre, medioAng + abre); ctx.arc(0, 0, r0, medioAng + abre, medioAng - abre, true); ctx.closePath(); ctx.fill();
+      const lado = (r, a, b, s) => { for (let j = 0; j <= 14; j++) { const t = a + (b - a) * j / 14, q = r + E * 0.013 * pulso(t - g, s); ctx.lineTo(q * Math.cos(t), q * Math.sin(t)); } };
+      ctx.beginPath(); lado(r1, medioAng - abre, medioAng + abre, i); lado(r0, medioAng + abre, medioAng - abre, i + 5); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = TINTA; ctx.lineWidth = Math.max(1, E * 0.013); ctx.lineJoin = "round"; ctx.stroke(); // contorno de tinta
     };
     const junta = 0.045;                                         // media separación entre bloques
     if (mod < 0.004 && modT >= 1) for (let i = 0; i < 4; i++) sector(i, 4, g + (i + 0.5) * TAU / 4, TAU / 8 - junta, css(L4[i]));
@@ -179,7 +189,7 @@ export function crearEscena(canvas, { reducido = false } = {}) {
       sector(L ? i >> 1 : i, L ? 4 : 8, g + (i + 0.5) * TAU / 8 + lado * (dentro - junta) / 2, TAU / 16 - (junta + dentro) / 2, css(mezcla(L4[i >> 1], G8[i], f)));
     }
     const rl = E * 0.738, visto = lim(arma * 2 - 1);
-    if (f < 0.5) for (let i = 0; i < 4; i++) { const a = g + (i + 0.5) * TAU / 4; ctx.globalAlpha = visto * (1 - 2 * f); letra("ABCD"[i], rl * Math.cos(a), rl * Math.sin(a), Math.max(10, E * 0.185), 700, css(TX_L4)); }
+    if (f < 0.5) for (let i = 0; i < 4; i++) { const a = g + (i + 0.5) * TAU / 4; ctx.globalAlpha = visto * (1 - 2 * f); letra("ABCD"[i], rl * Math.cos(a), rl * Math.sin(a), Math.max(10, E * 0.185), 700, TX_L4[i]); }
     else for (let i = 0; i < 8; i++) { const a = g + (i + 0.5) * TAU / 8; ctx.globalAlpha = visto * (2 * f - 1); letra(String(i + 1), rl * Math.cos(a), rl * Math.sin(a), Math.max(9, E * 0.14), 600, BLANCO); }
 
     if (anda) {                                                  // el punto que recorre las capas
@@ -192,8 +202,8 @@ export function crearEscena(canvas, { reducido = false } = {}) {
     let dice = quien === "L4" ? "4 vueltas" : "1 pasada";
     if (anda && corriendo > 0.5 && modT >= 1) dice = !L ? `capa ${Math.min(8, Math.floor(u) + 1)} de 8` : s < entra ? "entra" : s >= entra + medio ? "sale" : `vuelta ${Math.floor(u / 4) + 1} de 4`;
     ctx.globalAlpha = visto * pase;
-    letra(quien, 0, -E * 0.235, E * 0.4, 900, TINTA);
-    letra(dice, 0, E * 0.22, Math.max(10.5, E * 0.158), 500, GRIS, E * 1.08);
+    letra(quien, 0, -E * 0.235, E * 0.42, 700, TINTA);
+    letra(dice, 0, E * 0.22, Math.max(14, E * 0.225), 700, COBALTO, E * 1.08, "Caveat, cursive");
     ctx.globalAlpha = 1; ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(0, 0, E * 0.035, 0, TAU); ctx.fill();
   }
 
@@ -212,13 +222,17 @@ export function crearEscena(canvas, { reducido = false } = {}) {
       ctx.globalAlpha = 1;
     }
     ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.translate(-px, -py);
-    ctx.strokeStyle = TINTA; ctx.lineWidth = Math.max(3, S * 0.0115); ctx.lineCap = "round"; ctx.lineJoin = "round";
-    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x + S * 0.05, S * 0.036); ctx.quadraticCurveTo(x, S * 0.031, x, S * 0.066); ctx.stroke();
-    const cw = S * 0.034; ctx.fillStyle = CORAL;                 // cápsula: roza el borde del disco
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const [c, w, o] of [[BRAZO, 0.0105, 0], [TINTA, 0.0024, 0.0035]]) { // brazo rojo con una línea de tinta encima, como en el vinilo del portfolio
+      ctx.strokeStyle = c; ctx.lineWidth = Math.max(c === BRAZO ? 3 : 1, S * w);
+      ctx.beginPath(); ctx.moveTo(px, py + S * o); ctx.lineTo(x + S * 0.05, S * (0.036 + o)); ctx.quadraticCurveTo(x + S * o, S * (0.031 + o), x + S * o, S * 0.066); ctx.stroke();
+    }
+    const cw = S * 0.034; ctx.fillStyle = OCRE;                  // cápsula: roza el borde del disco
     ctx.beginPath(); ctx.moveTo(x - cw / 2, S * 0.053); ctx.lineTo(x + cw / 2, S * 0.053); ctx.lineTo(x + cw / 2, borde + S * 0.013);
     ctx.lineTo(x, borde + S * 0.03); ctx.lineTo(x - cw / 2, borde + S * 0.013); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(px, py, S * 0.034, 0, TAU); ctx.fill();
-    ctx.fillStyle = BLANCO; ctx.beginPath(); ctx.arc(px, py, S * 0.011, 0, TAU); ctx.fill();
+    ctx.strokeStyle = TINTA; ctx.lineWidth = Math.max(1.2, S * 0.003); ctx.stroke();
+    ctx.fillStyle = BLANCO; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40 * TAU, q = S * (0.032 + 0.002 * pulso(t, 3)); ctx.lineTo(px + q * Math.cos(t), py + q * Math.sin(t)); } ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = TINTA; ctx.beginPath(); ctx.arc(px, py, S * 0.009, 0, TAU); ctx.fill();
     ctx.restore();
   }
 
@@ -329,7 +343,7 @@ export function crearEscena(canvas, { reducido = false } = {}) {
   function acabarEntrada() { entrando = null; const f = terminarEntrada; terminarEntrada = null; f?.(); }
   const alVolver = () => { if (doc.hidden) { cancelAnimationFrame(cuadro); cuadro = 0; } else despertar(); };
   doc?.addEventListener?.("visibilitychange", alVolver);
-  if (doc?.fonts?.load) Promise.all([500, 700, 900].map((p) => doc.fonts.load(`${p} 20px Rubik`))).then(despertar, () => {});
+  if (doc?.fonts?.load) Promise.all(["600 20px \"Space Grotesk\"", "700 20px \"Space Grotesk\"", "700 20px Caveat"].map((f) => doc.fonts.load(f))).then(despertar, () => {});
 
   const escena = {
     poner({ antes = [], despues = [] } = {}) {
