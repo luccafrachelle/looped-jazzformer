@@ -1,4 +1,4 @@
-/* Estilo compartido por la portada, el informe y la demo. Viene del portfolio (luccafrachelle/mi portfolio, astro/):
+/* Estilo compartido por la portada, el informe y la demo. Viene del portfolio:
    papel, tinta y cuatro pigmentos, trazos con filtros SVG y dibujos que se terminan de hacer solos.
    Los filtros #oilstick, #chalk-rough y #paint-edge están en partes/filtros.html. */
 @font-face { font-family: Syne; src: url(fuentes/Syne.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }

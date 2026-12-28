@@ -1,7 +1,7 @@
 // Corre el modelo y arma el audio fuera del hilo de la página.
 // Entran {tipo: "generar" | "sonido", pedido, ...} y {tipo: "parar"}; cada respuesta lleva el número de su pedido.
-import { crear, muestrear, azar } from "./motor.js?v=62c24fe3";
-import { sintetizar, wav } from "./musica.js?v=62c24fe3";
+import { crear, muestrear, azar } from "./motor.js?v=31e92d53";
+import { sintetizar, wav } from "./musica.js?v=31e92d53";
 
 const REVISION = "120d959ed8f5ade58e38c53def1ce5a7216e0ae1";
 const ORIGEN = `https://huggingface.co/spaces/frachee/looped-jazzformer/resolve/${REVISION}/`;
@@ -72,7 +72,7 @@ async function traerPesos(nombre, signal, avisar) {
 
 async function generar({ modelo, ids, n, temperatura, topP, semilla }, signal, avisar) {
   const pesos = await traerPesos(modelo, signal, avisar);
-  modulo ??= await WebAssembly.compile(await (await pedir(new URL("./motor.wasm?v=62c24fe3", import.meta.url), { signal })).arrayBuffer());
+  modulo ??= await WebAssembly.compile(await (await pedir(new URL("./motor.wasm?v=31e92d53", import.meta.url), { signal })).arrayBuffer());
   signal.throwIfAborted();
   const M = await crear(modulo, pesos, modelo, ids.length + n), rnd = azar(semilla);
   let logits;

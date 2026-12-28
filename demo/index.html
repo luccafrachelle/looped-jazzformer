@@ -2,7 +2,7 @@
 <html lang="es-UY">
 <head>
 <meta charset="utf-8">
-<meta name="version" content="62c24fe3">
+<meta name="version" content="31e92d53">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://huggingface.co https://*.hf.co; style-src 'self'; font-src 'self'; img-src 'self' data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Looped Jazzformer: tocá algo y que el modelo siga</title>
@@ -19,14 +19,14 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23121110'/%3E%3Cpath d='M16 5a11 11 0 0 1 11 11' fill='none' stroke='%23f0624d' stroke-width='2.5'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23e09f00'/%3E%3Ccircle cx='16' cy='16' r='1.4' fill='%23121110'/%3E%3C/svg%3E">
 <link rel="preload" href="../estilo/fuentes/Syne.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../estilo/fuentes/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../estilo/base.css?v=62c24fe3">
-<link rel="stylesheet" href="estilo.css?v=62c24fe3">
-<link rel="modulepreload" href="escena.js?v=62c24fe3">
-<link rel="modulepreload" href="sesion.js?v=62c24fe3">
-<link rel="modulepreload" href="musica.js?v=62c24fe3">
-<link rel="modulepreload" href="teclado-audio.js?v=62c24fe3">
-<script defer src="../estilo/vivo.js?v=62c24fe3"></script>
-<script type="module" src="app.js?v=62c24fe3"></script>
+<link rel="stylesheet" href="../estilo/base.css?v=31e92d53">
+<link rel="stylesheet" href="estilo.css?v=31e92d53">
+<link rel="modulepreload" href="escena.js?v=31e92d53">
+<link rel="modulepreload" href="sesion.js?v=31e92d53">
+<link rel="modulepreload" href="musica.js?v=31e92d53">
+<link rel="modulepreload" href="teclado-audio.js?v=31e92d53">
+<script defer src="../estilo/vivo.js?v=31e92d53"></script>
+<script type="module" src="app.js?v=31e92d53"></script>
 </head>
 <body>
 <!-- parte:filtros -->
@@ -61,20 +61,80 @@
   </div>
 </header>
 <!-- /parte -->
-<main class="tapa" id="tapa">
-  <h1 class="titulo"><span class="solo-lector">Looped Jazzformer</span><span aria-hidden="true"><span class="renglon"><span class="letra">L</span><span class="letra">o</span><span class="letra">o</span><span class="letra">p</span><span class="letra">e</span><span class="letra">d</span></span><span class="renglon"><span class="letra">J</span><span class="letra">a</span><span class="letra">z</span><span class="letra">z</span><span class="letra">f</span><span class="letra">o</span><span class="letra">r</span><span class="letra">m</span><span class="letra">e</span><span class="letra">r</span></span></span></h1>
+<main class="tapa galeria" id="tapa">
+  <header class="cabeza">
+    <div>
+      <h1 class="titulo"><span>Looped Jazzformer<svg class="subraya" viewBox="0 0 420 18" preserveAspectRatio="none" fill="none" aria-hidden="true"><path d="M6 12C110 4 260 15 414 7" stroke="#e09f00" stroke-width="3" stroke-linecap="round" filter="url(#chalk-rough)"/></svg></span></h1>
+      <p class="bajada">Un modelo chico que sigue lo que empieza un piano.</p>
+    </div>
+    <div class="musicos" aria-hidden="true">
+<!-- parte:saxo -->
+<div class="basquiat-horn-wrap anim-breathe" data-parallax="10" aria-hidden="true">
+  <svg viewBox="0 0 320 210" fill="none" class="basquiat-horn-svg">
+    <g filter="url(#paint-edge)">
+      <path
+        d="M34 142 C48 92, 128 70, 182 90 C212 102, 222 148, 186 174 C136 196, 46 182, 34 142 Z"
+        fill="#1e46b8"
+        opacity="0.14"
+      />
+      <path
+        d="M52 52 L76 42 L88 122 C92 148, 118 158, 140 148 L182 102 L216 138 L152 178 C112 198, 62 178, 58 130 Z"
+        fill="#e09f00"
+        opacity="0.34"
+      />
+    </g>
+    <g filter="url(#oilstick)">
+      <ellipse cx="198" cy="120" rx="13" ry="25" transform="rotate(-42 198 120)" fill="#121110" fill-opacity="0.14" stroke="#121110" stroke-width="1.65" />
+      <path
+        class="horn-stroke"
+        d="M44 58 L76 40 L90 122 C94 148, 120 156, 142 142 L182 98 L218 138 L154 180 C108 200, 58 176, 56 126 L44 58 Z"
+        stroke="#121110"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        class="horn-stroke"
+        d="M50 56 L74 42 L88 124 C92 150, 118 158, 144 142 L184 100"
+        stroke="#d63222"
+        stroke-opacity="0.65"
+        stroke-width="1.25"
+        stroke-linecap="round"
+      />
+      <circle cx="72" cy="80" r="4.2" fill="#d63222" fill-opacity="0.72" stroke="#121110" stroke-width="1.35" />
+      <circle cx="77" cy="98" r="4.2" fill="#fbf7f0" stroke="#121110" stroke-width="1.35" />
+      <circle cx="83" cy="116" r="4.2" fill="#e09f00" fill-opacity="0.82" stroke="#121110" stroke-width="1.35" />
+      <circle cx="98" cy="138" r="3.8" fill="#fbf7f0" stroke="#121110" stroke-width="1.35" />
+    </g>
+    <g filter="url(#chalk-rough)">
+      <path class="wave w1" d="M222 98 C236 106, 236 126, 224 136" stroke="#c73668" stroke-width="2" stroke-linecap="round" />
+      <path class="wave w2" d="M240 82 C262 98, 264 132, 244 152" stroke="#e09f00" stroke-width="1.85" stroke-linecap="round" />
+      <path class="wave w3" d="M262 66 C292 92, 294 140, 266 168" stroke="#c73668" stroke-width="1.65" stroke-linecap="round" />
+      <path class="wave w2" d="M232 70 L264 50" stroke="#1e46b8" stroke-opacity="0.72" stroke-width="1.4" stroke-linecap="round" />
+      <path class="wave w3" d="M276 116 L306 114" stroke="#d63222" stroke-opacity="0.72" stroke-width="1.45" stroke-linecap="round" />
+    </g>
+  </svg>
+</div>
+<!-- /parte -->
+<!-- parte:notas -->
+<svg class="corcheas" viewBox="0 0 40 46" fill="none" aria-hidden="true"><g filter="url(#chalk-rough)" stroke-linecap="round" stroke-linejoin="round"><path d="M10 38V12l22-6v26" stroke="#1e46b8" stroke-width="1.5"/><path d="M10 18l22-6" stroke="#1e46b8" stroke-width="1.35"/><ellipse cx="7" cy="39" rx="4.2" ry="3" transform="rotate(-18 7 39)" fill="#c73668" fill-opacity=".82" stroke="#121110" stroke-width="1.1"/><ellipse cx="29" cy="33" rx="4.2" ry="3" transform="rotate(-18 29 33)" fill="#e09f00" fill-opacity=".85" stroke="#121110" stroke-width="1.1"/></g></svg>
+<!-- /parte -->
+    </div>
+  </header>
 
-  <div class="escena" id="escena">
-    <canvas id="disco" role="img" aria-label="Un disco donde cada nota es un arco: el ángulo es el tiempo y el radio, la altura."></canvas>
-    <noscript><div class="disco-fijo"></div></noscript>
+  <div class="hojas">
+  <div class="hoja hoja-disco">
+    <span class="cinta"></span>
+    <div class="escena" id="escena">
+      <canvas id="disco" role="img" aria-label="Un disco donde cada nota es un arco: el ángulo es el tiempo y el radio, la altura."></canvas>
+      <noscript><div class="disco-fijo"></div></noscript>
+    </div>
   </div>
 
-  <!-- El mismo título en blanco, recortado con la forma del disco: cambia de color al pasarle por encima. -->
-  <div class="titulo titulo-claro" aria-hidden="true"><span class="renglon"><span class="letra">L</span><span class="letra">o</span><span class="letra">o</span><span class="letra">p</span><span class="letra">e</span><span class="letra">d</span></span><span class="renglon"><span class="letra">J</span><span class="letra">a</span><span class="letra">z</span><span class="letra">z</span><span class="letra">f</span><span class="letra">o</span><span class="letra">r</span><span class="letra">m</span><span class="letra">e</span><span class="letra">r</span></span></div>
-
-  <div class="controles">
+  <div class="hoja controles">
+    <span class="cinta"></span>
     <p class="solo-lector" id="aviso" role="status"></p>
-    <p class="bajada">Un modelo chico que sigue lo que empieza un piano. Elegí un comienzo o tocalo vos. Corre en tu navegador y lo que uses no sale de tu dispositivo.</p>
+    <p class="dice">Elegí un comienzo o tocalo vos. Corre en tu navegador y lo que uses no sale de tu dispositivo.</p>
 
     <fieldset class="pistas" id="pistas" disabled>
       <legend class="solo-lector">Comienzo</legend>
@@ -134,60 +194,12 @@
       </section>
     </div>
   </div>
+  </div>
 </main>
 
-<section class="notas" aria-labelledby="que-se-ve">
-  <h2 class="solo-lector" id="que-se-ve">Qué se ve en el disco</h2>
-  <div class="musicos">
-<!-- parte:saxo -->
-<div class="basquiat-horn-wrap anim-breathe" data-parallax="10" aria-hidden="true">
-  <svg viewBox="0 0 320 210" fill="none" class="basquiat-horn-svg">
-    <g filter="url(#paint-edge)">
-      <path
-        d="M34 142 C48 92, 128 70, 182 90 C212 102, 222 148, 186 174 C136 196, 46 182, 34 142 Z"
-        fill="#1e46b8"
-        opacity="0.14"
-      />
-      <path
-        d="M52 52 L76 42 L88 122 C92 148, 118 158, 140 148 L182 102 L216 138 L152 178 C112 198, 62 178, 58 130 Z"
-        fill="#e09f00"
-        opacity="0.34"
-      />
-    </g>
-    <g filter="url(#oilstick)">
-      <ellipse cx="198" cy="120" rx="13" ry="25" transform="rotate(-42 198 120)" fill="#121110" fill-opacity="0.14" stroke="#121110" stroke-width="1.65" />
-      <path
-        class="horn-stroke"
-        d="M44 58 L76 40 L90 122 C94 148, 120 156, 142 142 L182 98 L218 138 L154 180 C108 200, 58 176, 56 126 L44 58 Z"
-        stroke="#121110"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-      <path
-        class="horn-stroke"
-        d="M50 56 L74 42 L88 124 C92 150, 118 158, 144 142 L184 100"
-        stroke="#d63222"
-        stroke-opacity="0.65"
-        stroke-width="1.25"
-        stroke-linecap="round"
-      />
-      <circle cx="72" cy="80" r="4.2" fill="#d63222" fill-opacity="0.72" stroke="#121110" stroke-width="1.35" />
-      <circle cx="77" cy="98" r="4.2" fill="#fbf7f0" stroke="#121110" stroke-width="1.35" />
-      <circle cx="83" cy="116" r="4.2" fill="#e09f00" fill-opacity="0.82" stroke="#121110" stroke-width="1.35" />
-      <circle cx="98" cy="138" r="3.8" fill="#fbf7f0" stroke="#121110" stroke-width="1.35" />
-    </g>
-    <g filter="url(#chalk-rough)">
-      <path class="wave w1" d="M222 98 C236 106, 236 126, 224 136" stroke="#c73668" stroke-width="2" stroke-linecap="round" />
-      <path class="wave w2" d="M240 82 C262 98, 264 132, 244 152" stroke="#e09f00" stroke-width="1.85" stroke-linecap="round" />
-      <path class="wave w3" d="M262 66 C292 92, 294 140, 266 168" stroke="#c73668" stroke-width="1.65" stroke-linecap="round" />
-      <path class="wave w2" d="M232 70 L264 50" stroke="#1e46b8" stroke-opacity="0.72" stroke-width="1.4" stroke-linecap="round" />
-      <path class="wave w3" d="M276 116 L306 114" stroke="#d63222" stroke-opacity="0.72" stroke-width="1.45" stroke-linecap="round" />
-    </g>
-  </svg>
-</div>
-<!-- /parte -->
-  </div>
+<section class="notas galeria" aria-labelledby="que-se-ve">
+  <div class="texto">
+  <h2 id="que-se-ve">Qué se ve en el disco</h2>
   <p>Una vuelta del disco es la pieza entera. Cada arco es una nota, con las graves cerca del centro y las agudas cerca del borde. Lo gris es el comienzo y lo coral lo inventó el modelo.</p>
   <p>La etiqueta del centro es el modelo. L4 entra por dos capas, pasa cuatro veces por las mismas cuatro y sale por otras dos. G8 recorre ocho distintas una sola vez.</p>
   <p>Eso va en cámara lenta. El modelo escribe la música en fichas, unas cuatro por nota, y va bastante más rápido: al terminar te dice a cuántas por segundo fue.</p>
@@ -196,9 +208,63 @@
     <li><a href="https://github.com/luccafrachelle/looped-jazzformer">Código</a></li>
     <li><a href="https://huggingface.co/frachee/looped-jazzformer">Modelos</a></li>
   </ul>
+  </div>
+  <div class="ave" aria-hidden="true">
+<!-- parte:pajaro -->
+<div class="basquiat-bird-wrap anim-bird" data-parallax="12" aria-hidden="true">
+  <svg viewBox="0 0 320 210" fill="none" class="basquiat-bird-svg">
+    <g filter="url(#paint-edge)">
+      <path
+        d="M52 112 L128 46 L176 90 L246 40 L232 120 L176 138 L96 150 Z"
+        fill="#1e46b8"
+        opacity="0.22"
+      />
+      <path
+        d="M112 118 L182 90 L212 126 L144 156 Z"
+        fill="#d63222"
+        opacity="0.18"
+      />
+    </g>
+    <g filter="url(#oilstick)">
+      <path
+        class="bird-stroke"
+        d="M34 112 L118 40 L166 90 L244 32 L224 122 L164 140 L86 148 Z"
+        stroke="#121110"
+        stroke-width="1.95"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+      <path
+        class="bird-stroke"
+        d="M42 114 L120 46 L166 95 L239 39"
+        stroke="#1e46b8"
+        stroke-opacity="0.6"
+        stroke-width="1.25"
+        stroke-linecap="round"
+      />
+      <path
+        class="bird-stroke"
+        d="M224 108 L268 90 L296 106 L256 120 L224 122"
+        fill="#e09f00"
+        fill-opacity="0.58"
+        stroke="#121110"
+        stroke-width="1.75"
+        stroke-linejoin="round"
+      />
+      <circle cx="246" cy="104" r="4.6" fill="#121110" />
+      <circle cx="247" cy="104" r="1.8" fill="#fbf7f0" />
+      <path class="bird-stroke" d="M138 146 L126 186 M126 186 L112 192 M126 186 L138 194" stroke="#121110" stroke-opacity="0.78" stroke-width="1.45" stroke-linecap="round" />
+      <path class="bird-stroke" d="M168 142 L166 184 M166 184 L154 192 M166 184 L182 190" stroke="#121110" stroke-opacity="0.78" stroke-width="1.45" stroke-linecap="round" />
+      <path class="bird-stroke" d="M236 68 C244 60, 256 60, 264 68" stroke="#c73668" stroke-width="1.45" stroke-linecap="round" />
+      <path class="bird-stroke" d="M242 56 C250 49, 262 50, 270 57" stroke="#e09f00" stroke-width="1.35" stroke-linecap="round" />
+    </g>
+  </svg>
+</div>
+<!-- /parte -->
+  </div>
 </section>
 
-<footer class="pie">
+<footer class="pie galeria">
   <p>El sonido es un sintetizador simple, no un piano real. Los comienzos incluidos se escribieron para esta demo. En el navegador los pesos están en 8 bits; en una prueba con 5 piezas de validación predijeron igual de bien que los originales.</p>
   <p>Entrenado con <a href="https://arxiv.org/abs/2504.15071">Aria-MIDI</a> y <a href="https://doi.org/10.5334/tismir.162">PiJAMA</a>. El modelo puede repetir fragmentos de esos datos. Uso no comercial, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.es">CC BY-NC-SA 4.0</a>. Las tipografías son Syne, Caveat, Space Grotesk y Space Mono (SIL OFL). Lucca Frachelle, 2026.</p>
 </footer>

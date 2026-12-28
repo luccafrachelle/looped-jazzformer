@@ -1,12 +1,9 @@
-/* Tapa de disco: un círculo enorme y una palabra enorme, con el papel, la tinta y los pigmentos de ../estilo/base.css. */
+/* La demo, con el formato de la portada y el informe: encabezado, dos hojas con cinta (controles y disco) y notas. Lo común está en ../estilo/base.css. */
 
 :root {
   --fondo: var(--papel); --texto: var(--tinta); --azul: var(--cobalto); --coral: var(--terracota); --coral-claro: var(--ocre);
   --gris: #645e53; --apagado: #e8ddd0; --linea: #d5c8b4;
-  --margen: max(1.25rem, env(safe-area-inset-left));
-  --cuerpo-titulo: clamp(1.7rem, 9.6vw, 5.6rem);
-  /* escena.js dibuja el disco con diámetro 0,9 del lienzo, centrado en (0,5; 0,53); arriba queda lugar para el brazo */
-  --lado: min(100vw, 62svh);
+  --relleno: 1.15rem;                                          /* aire adentro de cada hoja */
   color-scheme: light;
 }
 *, *::before, *::after { box-sizing: border-box; }
@@ -21,19 +18,26 @@ a { color: var(--azul); text-underline-offset: .2em; }
 :focus-visible { outline: 3px solid var(--coral); outline-offset: 3px; }
 .solo-lector { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* La navegación y el pie se alinean con la página */
-.galeria { width: auto; margin-inline: var(--margen); }
+/* Encabezado */
+.tapa { position: relative; z-index: 3; }                      /* arriba de las notas: el teclado del celular va fijo */
+.cabeza { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1rem 2.5rem; padding: 1rem 0 1.9rem; }
+.titulo { font: 800 min(9.4vw, 3.4rem)/1.02 var(--f-titulo); letter-spacing: -.025em; color: var(--tinta); }
+.titulo span { position: relative; display: block; width: fit-content; transform: rotate(-.4deg); }
+.subraya { position: absolute; left: -1%; bottom: -.3em; width: 102%; height: .26em; overflow: visible; }
+.subraya path { stroke-dasharray: 460; stroke-dashoffset: 460; animation: drawStroke 1.4s var(--suave) .2s forwards; }
+.bajada { margin-top: 1.5rem; font: 700 clamp(1.5rem, 2.4vw, 1.9rem)/1.12 var(--f-mano); color: var(--cobalto); transform: rotate(-.6deg); transform-origin: 0 50%; }
+.musicos { display: none; position: relative; width: 215px; margin-right: 2rem; }
+.musicos .corcheas { position: absolute; right: -4%; top: -14%; width: 40px; }
 
-/* Título */
-.tapa { position: relative; z-index: 2; padding: 1rem var(--margen) 2rem; }
-.titulo { font: 800 var(--cuerpo-titulo)/.98 var(--f-titulo); letter-spacing: -.03em; color: var(--tinta); }
-.titulo .solo-lector { font-size: 1rem; }
-.renglon { display: block; white-space: nowrap; clip-path: inset(-.1em -1em -.24em -1em); }
-.letra { display: inline-block; }
-.titulo-claro { display: none; }
+/* Hojas */
+.hojas { display: grid; gap: 1.9rem; }
+.hoja { position: relative; min-width: 0; padding: 1.5rem var(--relleno) 1.15rem; background: var(--hoja); border: 1px solid rgba(18, 17, 16, .13); border-radius: 2px 6px 3px 7px; box-shadow: 0 14px 32px rgba(18, 17, 16, .09); }
+.hoja-disco { display: grid; place-items: center; padding: .75rem; background: #ede3d6; }
+.hoja-disco .cinta { top: -10px; right: 12%; transform: rotate(7deg); } .controles .cinta { top: -10px; left: 11%; transform: rotate(-6deg); }
+.dice { color: var(--tinta-suave); }
 
 /* Disco */
-.escena { position: relative; width: var(--lado); height: var(--lado); margin: .75rem 0 .75rem calc(50% - var(--lado) / 2); }
+.escena { position: relative; width: min(100%, 62svh); aspect-ratio: 1; }
 .escena::before, .escena::after { content: ""; position: absolute; border-radius: 54% 46% 62% 38% / 44% 58% 42% 56%; pointer-events: none; } /* manchas de acuarela */
 .escena::before { inset: 3% 0 9% 11%; background: rgba(224, 159, 0, .22); transform: rotate(4deg); }
 .escena::after { inset: 13% 9% -1% -2%; background: rgba(30, 70, 184, .15); transform: rotate(-5deg); }
@@ -43,7 +47,6 @@ a { color: var(--azul); text-underline-offset: .2em; }
 .disco-fijo { position: absolute; inset: 8% 5% 2%; border-radius: 50%; background: radial-gradient(circle closest-side, var(--tinta) 0 1.5%, var(--fondo) 1.8% 26%, var(--coral) 26.3% 36%, var(--fondo) 36.3% 42%, var(--tinta) 42.3%); }
 
 /* Controles */
-.controles { position: relative; }
 .pistas { margin-top: 1.25rem; border-top: 1.5px solid var(--tinta); }
 .pista { display: flex; align-items: center; border-bottom: 1px solid var(--linea); }
 .pista label { flex: 1; min-width: 0; min-height: 2.875rem; display: flex; align-items: center; gap: .75rem; cursor: pointer; font: 500 1.0625rem/1.15 var(--f-texto); color: var(--tinta); }
@@ -84,7 +87,7 @@ input[type=range]::-moz-range-thumb { box-sizing: border-box; width: 1.25rem; he
 
 /* Botón principal, avance y resultado: tres caras en el mismo lugar. En pantallas chicas queda pegado abajo. */
 .mesa { display: contents; }
-.mando { position: sticky; bottom: 0; z-index: 3; margin: .5rem calc(var(--margen) * -1) 0; padding: .5rem var(--margen) max(.75rem, env(safe-area-inset-bottom)); background: var(--fondo); border-top: 1px solid var(--linea); }
+.mando { position: sticky; bottom: 0; z-index: 3; margin: .5rem calc(var(--relleno) * -1) -1.15rem; padding: .5rem var(--relleno) max(.75rem, env(safe-area-inset-bottom)); background: var(--hoja); border-top: 1px solid var(--linea); }
 .estado { min-height: 1.5rem; margin-bottom: .375rem; font-size: .875rem; line-height: 1.5rem; color: var(--gris); }
 .estado.mal { padding-left: .625rem; border-left: 4px solid var(--coral); color: var(--texto); font-weight: 600; line-height: 1.3; }
 .clave { margin-right: .875rem; white-space: nowrap; }
@@ -121,7 +124,7 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 @keyframes ir-y-venir { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* Teclado */
-.toca { position: fixed; inset: auto 0 0; z-index: 5; padding: .625rem max(.5rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); background: var(--fondo); border-top: 3px solid var(--tinta); }
+.toca { position: fixed; inset: auto 0 0; z-index: 5; padding: .625rem max(.5rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); background: var(--hoja); border-top: 3px solid var(--tinta); }
 .toca-estado { font-size: .875rem; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
 .toca-cabeza { display: flex; align-items: center; gap: .5rem; } .toca-estado { flex: 1; }
 .octava { display: none; width: 3rem; padding: 0; } .octava svg { width: 1rem; height: 1rem; fill: currentColor; }
@@ -139,42 +142,31 @@ kbd { font: inherit; font-weight: 400; }
 .tecla .marca { display: none; }
 @media (hover: none) and (pointer: coarse) { kbd, .tecla .letra-pc { display: none; } .tecla .marca { display: inline; } }
 
-/* Debajo de la tapa */
-.notas { position: relative; z-index: 2; padding: 2.5rem var(--margen) 3rem; }
-.musicos { width: min(60%, 260px); margin: 0 auto 2rem; }
-.musicos .basquiat-horn-wrap { max-width: none; }
-.notas p { max-width: 32rem; font: 400 1.125rem/1.6 var(--f-texto); color: var(--tinta); }
+/* Debajo de las hojas */
+.notas { position: relative; z-index: 2; padding: 3.6rem 0 3rem; }
+.notas h2 { margin-bottom: 1.3rem; padding-bottom: .55rem; border-bottom: 1px solid var(--filete); font: 700 clamp(1.35rem, 2.4vw, 1.75rem)/1.25 var(--f-titulo); color: var(--tinta); }
+.notas p { font: 400 1.0625rem/1.65 var(--f-texto); color: var(--tinta); }
 .notas p + p { margin-top: 1rem; }
+.ave { width: 190px; margin: 2rem auto 0; }
 .enlaces { display: flex; flex-wrap: wrap; gap: 0 1.75rem; margin-top: 1.5rem; list-style: none; }
 .enlaces a { display: inline-flex; align-items: center; min-height: 2.75rem; font: 700 1.1rem/1 var(--f-titulo); color: var(--tinta); text-decoration-color: var(--coral); text-decoration-thickness: 3px; }
-.pie { position: relative; z-index: 2; margin: 0 var(--margen); padding: 1.5rem 0 0; border-top: 1px dashed rgba(18, 17, 16, .3); font-size: .875rem; color: var(--gris); }
+.pie { position: relative; z-index: 2; padding: 1.5rem 0 0; border-top: 1px dashed rgba(18, 17, 16, .3); font-size: .875rem; color: var(--gris); }
 .pie p { max-width: 42rem; } .pie p + p { margin-top: .75rem; }
 
 @media (min-width: 480px) and (max-width: 899px) {
   .pistas { display: grid; grid-template-columns: 1.3fr 1fr; column-gap: 1.5rem; }
-  .bajada { max-width: 40rem; }
   .despues .segundo { flex: 0 1 auto; } .largo { display: inline; }
 }
 
 @media (min-width: 900px) {
-  :root {
-    --margen: clamp(1.5rem, 5vw, 6rem);
-    --cuerpo-titulo: clamp(2.8rem, min(5.9vw, 11.5svh), 7rem);
-    --arriba: 1rem;
-    --col: min(32rem, 40vw);
-    --izq: calc(var(--margen) + var(--col) + 1rem);              /* hasta acá puede llegar el disco */
-    --d: max(30rem, min((100vw - var(--izq)) / .8, 118svh));     /* diámetro */
-    --x: max(var(--izq), 100vw - .92 * var(--d));                /* siempre lo corta el borde derecho */
-    --y: calc(.07 * var(--d));                                   /* lo justo para que entre el brazo */
-    --lado: calc(var(--d) / .9);
-  }
-  .tapa { display: flex; flex-direction: column; min-height: calc(100svh - 5rem); padding: var(--arriba) var(--margen) 1.25rem; }
-  .escena { position: absolute; left: calc(var(--x) - .05 * var(--lado)); top: calc(var(--y) - .08 * var(--lado)); margin: 0; z-index: 1; }
-  .titulo-claro { display: block; position: absolute; inset: 0 0 auto; height: calc(var(--y) + var(--d)); padding: var(--arriba) var(--margen); z-index: 2; pointer-events: none; color: var(--hoja); opacity: 0; clip-path: circle(calc(var(--d) / 2 - 1px) at calc(var(--x) + var(--d) / 2) calc(var(--y) + var(--d) / 2)); text-shadow: 3px 0 var(--tinta), -3px 0 var(--tinta), 0 3px var(--tinta), 0 -3px var(--tinta), 2px 2px var(--tinta), -2px 2px var(--tinta), 2px -2px var(--tinta), -2px -2px var(--tinta); }
-  .con-disco .titulo-claro { opacity: 1; transition: opacity .25s; }
-  .controles { width: var(--col); margin-top: auto; padding-top: 1rem; z-index: 3; }
-  .pistas { display: grid; grid-template-columns: 1.3fr 1fr; column-gap: 1.5rem; margin-top: 1rem; }
-  .mesa { display: grid; grid-template-columns: minmax(0, 1fr); }
+  :root { --relleno: 1.6rem; }
+  .cabeza { padding: .6rem 0 1.7rem; } .musicos { display: block; }
+  .hojas { grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); }
+  .controles { grid-area: 1 / 1; padding: 1.6rem var(--relleno) 1.5rem; } .hoja-disco { grid-area: 1 / 2; align-items: start; }
+  .escena { position: sticky; top: .75rem; width: min(100%, max(24rem, 100svh - 5rem)); }
+  .pistas { margin-top: 1rem; }
+  .controles { display: flex; flex-direction: column; }
+  .mesa { flex: 1; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr); } /* el botón va al pie; el aire del medio es para las opciones */
   .modelos { grid-area: 1 / 1; margin-top: 1rem; } .opciones { grid-area: 2 / 1; }
   .mando { grid-area: 3 / 1; position: static; margin: 0; padding: 0; border: 0; background: none; }
   .pila { display: grid; grid-template-columns: minmax(0, 1fr); } .cara { grid-area: 1 / 1; align-content: start; }
@@ -184,33 +176,29 @@ kbd { font: inherit; font-weight: 400; }
   .despues .segundo { flex: 0 1 auto; }
   .toca { position: relative; inset: auto; grid-area: 1 / 1 / 4 / 2; padding: 1rem 0 0; border: 0; }
   .toca-pie .principal { flex: 0 0 auto; min-width: 9rem; }
-  .notas { padding-top: 4rem; } .notas p { max-width: var(--col); }
-  .musicos { display: none; }                                 /* acá al lado está el disco */
+  .notas { display: grid; grid-template-columns: minmax(0, 44rem) 1fr; align-items: center; } .ave { width: 270px; margin: 0 auto; }
   .pie { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; } .pie p + p { margin-top: 0; }
 }
-@media (min-width: 900px) and (max-width: 1199px) { :root { --arriba: 1.25rem; } .pista label { font-size: 1.0625rem; } }
-@media (min-width: 1200px) { .largo { display: inline; } }
+@media (max-width: 1099px) { .titulo span { width: min-content; } }
+@media (max-width: 479px) { .escena { width: min(100%, 37svh); } }
+@media (min-width: 1120px) { .pistas { display: grid; grid-template-columns: 1.3fr 1fr; column-gap: 1.5rem; } .largo { display: inline; } }
 @media (min-width: 900px) and (max-height: 760px) { /* portátiles bajas: que entre todo sin desplazarse */
-  :root { --arriba: .5rem; }
-  .pista label { min-height: 2.75rem; } .controles { padding-top: .75rem; } .pistas, .modelos { margin-top: .625rem; }
+  .cabeza { padding: 0 0 1.4rem; } .bajada { margin-top: 1.1rem; } .titulo { font-size: 2.7rem; } .musicos { width: 160px; }
+  .pista label { min-height: 2.75rem; } .pistas, .modelos { margin-top: .625rem; }
 }
 
 /* Mientras trabaja, lo que no se puede cambiar se apaga */
 .ocupado .pista:not(:has(input:checked)), .ocupado .modelos input:not(:checked) + .modelo { opacity: .55; }
 .ocupado fieldset label, .ocupado fieldset input { cursor: default; }
 
-/* Entrada: las letras suben y después aparecen los controles. Termina visible aunque falle el JavaScript. */
+/* Entrada */
 @media (prefers-reduced-motion: no-preference) {
-  .titulo .letra { animation: sube .6s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(.12s + var(--i, 0) * 35ms); }
-  .letra:nth-child(2) { --i: 1; } .letra:nth-child(3) { --i: 2; } .letra:nth-child(4) { --i: 3; } .letra:nth-child(5) { --i: 4; }
-  .letra:nth-child(6) { --i: 5; } .letra:nth-child(7) { --i: 6; } .letra:nth-child(8) { --i: 7; } .letra:nth-child(9) { --i: 8; } .letra:nth-child(10) { --i: 9; }
-  .titulo .renglon + .renglon .letra { animation-delay: calc(.24s + var(--i, 0) * 35ms); }
-  .bajada, .pistas, .modelos, .opciones, .mando { animation: aparece .4s .8s ease-out backwards; }
+  .bajada, .pistas, .modelos, .opciones, .mando { animation: aparece .4s .3s ease-out backwards; }
 }
-@keyframes sube { from { transform: translateY(1.2em); } to { transform: none; } }
 @keyframes aparece { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .subraya path { stroke-dashoffset: 0; }
 }
 @media (forced-colors: active) {
   .pista input:checked, .tecla.baja, .modelos input:checked + .modelo, input[type=range] { forced-color-adjust: none; }

@@ -1,5 +1,5 @@
 // La página: une la sesión (modelo), la escena (disco) y el piano (sonido en vivo) con los controles.
-const VERSION = "62c24fe3"; // la escribe scripts/version_demo.sh
+const VERSION = "31e92d53"; // la escribe scripts/version_demo.sh
 const $ = (id) => document.getElementById(id);
 
 // GitHub Pages guarda cada archivo diez minutos: si la página es de otra versión que este código, se pide de nuevo (una sola vez).
@@ -380,7 +380,7 @@ function conectarControles() {
 
 async function arrancarEscena() {
   try {
-    const { crearEscena } = await import("./escena.js?v=62c24fe3");
+    const { crearEscena } = await import("./escena.js?v=31e92d53");
     escena = crearEscena(lienzo, { reducido: () => calmo.matches });
     const entrada = escena.entrada(); // enseguida, para que el disco no parpadee
     enEscena("modelo", modelo());
@@ -391,13 +391,12 @@ async function arrancarEscena() {
     console.error("escena:", e); escena = null;
     const fijo = document.createElement("div"); fijo.className = "disco-fijo"; lienzo.after(fijo);
   }
-  $("tapa").classList.add("con-disco"); // recién ahora se aclaran las letras que quedan sobre el disco
 }
 
 async function arrancarSesion() {
-  import("./teclado-audio.js?v=62c24fe3").then((m) => { piano = m.crearPiano(); }).catch((e) => console.error("piano:", e));
+  import("./teclado-audio.js?v=31e92d53").then((m) => { piano = m.crearPiano(); }).catch((e) => console.error("piano:", e));
   try {
-    sesion = await (await import("./sesion.js?v=62c24fe3")).crearSesion();
+    sesion = await (await import("./sesion.js?v=31e92d53")).crearSesion();
     comienzoActual = sesion.comienzos[0]; marcar(comienzoActual); conectarControles();
     enEscena("poner", { antes: sesion.antes, despues: [] }); describirDisco();
     for (const id of ["pistas", "modelos", "perillas", "ir"]) $(id).disabled = false;
