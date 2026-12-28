@@ -15,7 +15,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--fondo); color: var(--texto); font: 400 1rem/1.5 Poppins, system-ui, sans-serif; overflow-x: hidden; }
-@supports (overflow: clip) { body { overflow-x: clip; } }
+/* El recorte va en main: puesto en body pasa a la ventana, que igual se puede correr de costado. */
+@supports (overflow: clip) { body { overflow-x: visible; } main { overflow-x: clip; } }
 p, h1, h2, ul, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 [hidden] { display: none !important; }
 button, input { font: inherit; color: inherit; }
@@ -89,8 +90,8 @@ input[type=range]::-moz-range-thumb { width: 1.25rem; height: 1.25rem; border: 0
 .principal:active:not(:disabled) { transform: translateY(2px); }
 .principal:disabled { cursor: default; }
 .principal.parar { background: var(--tinta); }
-.principal.parar:hover:not(:disabled) { background: var(--azul); }
-.principal.parar:disabled { background: var(--gris); }
+.principal.parar:hover { background: var(--azul); }
+.principal.parar[aria-disabled=true] { background: var(--gris); cursor: default; }
 .principal svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
 .i-pausa, .suena .i-play { display: none; } .suena .i-pausa { display: inline; }
 .segundo { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-height: 2.75rem; padding: 0 .875rem; border: 2px solid var(--tinta); border-radius: 0; background: var(--fondo); color: var(--tinta); font-size: .875rem; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; white-space: nowrap; }
@@ -112,6 +113,10 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 /* Teclado */
 .toca { position: fixed; inset: auto 0 0; z-index: 5; padding: .625rem max(.5rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.5rem, env(safe-area-inset-left)); background: var(--fondo); border-top: 3px solid var(--tinta); }
 .toca-estado { font-size: .875rem; line-height: 1.5rem; font-variant-numeric: tabular-nums; }
+.toca-cabeza { display: flex; align-items: center; gap: .5rem; } .toca-estado { flex: 1; }
+.octava { display: none; width: 3rem; padding: 0; } .octava svg { width: 1rem; height: 1rem; fill: currentColor; }
+.octava[aria-disabled=true] { border-color: var(--gris); color: var(--gris); background: var(--fondo); cursor: default; }
+@media (max-width: 659px) { .octava { display: inline-flex; } }
 .toca-estado.graba::before { content: ""; display: inline-block; width: .625rem; height: .625rem; margin-right: .5rem; border-radius: 50%; background: var(--coral); }
 .teclas { position: relative; display: flex; height: 10.25rem; margin: .375rem 0 .75rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 .tecla { display: flex; align-items: flex-end; justify-content: center; margin: 0; padding: 0 0 .5rem; border: 2px solid var(--tinta); border-radius: 0; background: var(--fondo); color: var(--gris); font: 500 .8125rem/1 Rubik, system-ui, sans-serif; cursor: inherit; -webkit-tap-highlight-color: transparent; }
@@ -121,7 +126,8 @@ progress:indeterminate::-moz-progress-bar { background: transparent; }
 .toca-pie { display: flex; gap: .5rem; align-items: stretch; }
 .toca-pie .principal { min-height: 3rem; flex: 1; min-width: 7rem; }
 kbd { font: inherit; font-weight: 400; }
-@media (hover: none) and (pointer: coarse) { kbd, .tecla span { display: none; } }
+.tecla .marca { display: none; }
+@media (hover: none) and (pointer: coarse) { kbd, .tecla .letra-pc { display: none; } .tecla .marca { display: inline; } }
 
 /* Debajo de la tapa */
 .notas { padding: 2.5rem var(--margen) 3rem; }

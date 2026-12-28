@@ -1,7 +1,7 @@
 // Estado de la demo: el comienzo, el pedido al modelo y el resultado. No toca el DOM de la página.
 import { crearTok, leerMidi, escribirMidi } from "./musica.js";
 
-const DESDE_CERO = "Desde cero", MAX_BYTES = 500000, MAX_FICHAS = 2048, FICHAS_POR_NOTA = 3.7, UN_DIA = 864e5;
+const DESDE_CERO = "Desde cero", MAX_BYTES = 500000, MAX_FICHAS = 2048, FICHAS_POR_NOTA = 3.7, UN_DIA = 864e5, SILENCIO = 5000, MAX_NOTA = 6000;
 const ERRORES = {
   descarga: "No se pudo descargar el modelo. Revisá la conexión y probá de nuevo.",
   memoria: "No alcanzó la memoria del navegador. Cerrá otras pestañas o probá con menos notas.",
@@ -13,6 +13,17 @@ const OCUPADAS = new Set(["descargando", "leyendo", "generando", "sintetizando"]
 
 const entre = (x, min, max, porDefecto) => { const n = parseFloat(x); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : porDefecto; };
 const cuantasNotas = (n) => (n === 1 ? "1 nota" : `${n} notas`);
+
+// notas en ms: ningún silencio pasa de 5 s; lo demás queda igual
+function acortarSilencios(notas) {
+  let fin = Infinity, quitado = 0;
+  return notas.filter((n) => n.d > 0 && n.p >= 21 && n.p <= 108).sort((a, b) => a.t - b.t).map((n) => {
+    quitado += Math.max(0, n.t - quitado - fin - SILENCIO);
+    const t = n.t - quitado, f = t + Math.min(n.d, MAX_NOTA); // el tokenizador corta cada nota a 6 s
+    fin = fin === Infinity ? f : Math.max(fin, f);
+    return { ...n, t };
+  });
+}
 
 class Sesion extends EventTarget {
   #datos; #tok; #trabajador = null; #ids = [1]; #lector = null;
@@ -43,14 +54,14 @@ class Sesion extends EventTarget {
       notas = leerMidi(new Uint8Array(await archivo.arrayBuffer()));
       if (!notas.every((n) => n.t < UN_DIA)) throw new Error("midi");
     } catch { throw new Error("No se pudo leer ese archivo como MIDI. Probá con otro .mid."); }
-    const ids = this.#tok.codificar(notas);
+    const ids = this.#tok.codificar(acortarSilencios(notas));
     if (!this.#leer(ids)[0].length) throw new Error("Ese MIDI no tiene notas de piano. Probá con otro.");
     if (cambio === this.#cambio) this.#poner(ids); // si mientras tanto se eligió otro comienzo, vale el último
   }
 
   usarNotas(notasMs) {
     const notas = notasMs.filter((n) => [n.t, n.d, n.p, n.v].every(Number.isFinite) && n.t < UN_DIA);
-    const ids = this.#tok.codificar(notas);
+    const ids = this.#tok.codificar(acortarSilencios(notas));
     if (!this.#leer(ids)[0].length) throw new Error("Todavía no hay notas. Tocá algo en el teclado y probá de nuevo.");
     this.#cambio++;
     this.#poner(ids);
@@ -88,7 +99,8 @@ class Sesion extends EventTarget {
     this.#pedido++;
     this.#limpiar();
     this.#ids = ids; [this.antes] = this.#leer(ids);
-    this.#cambiarFase("quieto", "", null);
+    const recortado = ids[0] !== this.#tok.BOS; // no entró completo: el tokenizador deja sólo el final
+    this.#cambiarFase("quieto", recortado ? `Es largo: uso las últimas ${cuantasNotas(this.antes.length)}.` : "", null);
     this.#avisar("comienzo", { antes: this.antes });
   }
 
@@ -134,7 +146,7 @@ class Sesion extends EventTarget {
   #terminar({ porSegundo, detenido }) {
     this.#deteniendo = false;
     if (!this.despues.length) {
-      return detenido ? this.#cambiarFase("quieto", "Detenido.", null) : this.#cambiarFase("error", "El modelo no agregó notas. Probá con otra versión.", null);
+      return detenido ? this.#cambiarFase("quieto", "Detenido.", null) : this.#cambiarFase("error", "El modelo dio la pieza por terminada. Probá con otra versión.", null);
     }
     this.#fin = { cuantas: this.despues.length, porSegundo, detenido };
     this.#cambiarFase("sintetizando", "Armando el audio", null);

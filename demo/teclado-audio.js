@@ -9,6 +9,7 @@ export function crearPiano() {
     if (!ctx) {
       const Contexto = globalThis.AudioContext ?? globalThis.webkitAudioContext;
       if (!Contexto) return false;
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* iPhone: que suene aunque esté en silencio */ }
       ctx = new Contexto({ latencyHint: "interactive" });
       armarSalida();
     }

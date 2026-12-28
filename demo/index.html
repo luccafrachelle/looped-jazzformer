@@ -38,6 +38,7 @@
   <div class="titulo titulo-claro" aria-hidden="true"><span class="renglon"><span class="letra">L</span><span class="letra">o</span><span class="letra">o</span><span class="letra">p</span><span class="letra">e</span><span class="letra">d</span></span><span class="renglon"><span class="letra">J</span><span class="letra">a</span><span class="letra">z</span><span class="letra">z</span><span class="letra">f</span><span class="letra">o</span><span class="letra">r</span><span class="letra">m</span><span class="letra">e</span><span class="letra">r</span></span></div>
 
   <div class="controles">
+    <p class="solo-lector" id="aviso" role="status"></p>
     <p class="bajada">Un modelo chico que sigue lo que empieza un piano. Elegí un comienzo o tocalo vos. Corre en tu navegador y lo que uses no sale de tu computadora.</p>
 
     <fieldset class="pistas" id="pistas" disabled>
@@ -71,7 +72,6 @@
 
       <div class="mando" id="mando">
         <p class="estado" id="estado" aria-hidden="true">La primera vez baja unos 60&nbsp;MB por modelo.</p>
-        <p class="solo-lector" id="aviso" role="status"></p>
         <noscript><p class="estado mal">Para usar esto hace falta JavaScript. Activalo y recargá la página, o <a href="../">leé el informe</a>.</p></noscript>
         <div class="pila">
           <div class="cara activa" id="cara-inicio">
@@ -92,7 +92,8 @@
       </div>
 
       <section class="toca" id="toca" aria-label="Teclado para tocar un comienzo" hidden>
-        <p class="toca-estado" id="toca-estado">Tocá algo. Graba desde la primera nota.</p>
+        <div class="toca-cabeza"><p class="toca-estado" id="toca-estado">Tocá algo. Graba desde la primera nota.</p>
+          <button type="button" class="segundo octava" id="octava-baja" aria-label="Una octava más grave"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15 2L3 10l12 8z"/></svg></button><button type="button" class="segundo octava" id="octava-alta" aria-label="Una octava más aguda"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l12 8-12 8z"/></svg></button></div>
         <div class="teclas" id="teclas" role="group" aria-label="Teclas de piano"></div>
         <div class="toca-pie"><button type="button" class="principal" id="toca-listo">Listo</button><button type="button" class="segundo" id="toca-borrar">Borrar</button><button type="button" class="segundo" id="toca-salir">Salir <kbd>Esc</kbd></button></div>
       </section>
@@ -104,7 +105,7 @@
   <h2 class="solo-lector" id="que-se-ve">Qué se ve en el disco</h2>
   <p>Una vuelta del disco es la pieza entera. Cada arco es una nota, con las graves cerca del centro y las agudas cerca del borde. Lo gris es el comienzo y lo coral lo inventó el modelo.</p>
   <p>La etiqueta del centro es el modelo. L4 entra por dos capas, pasa cuatro veces por las mismas cuatro y sale por otras dos. G8 recorre ocho distintas una sola vez.</p>
-  <p>Eso va en cámara lenta. El modelo real hace más de cien fichas por segundo, y cada nota lleva unas cuatro.</p>
+  <p>Eso va en cámara lenta. El modelo escribe la música en fichas, unas cuatro por nota, y va bastante más rápido: al terminar te dice a cuántas por segundo fue.</p>
   <ul class="enlaces">
     <li><a href="../">Leer el informe</a></li>
     <li><a href="https://github.com/luccafrachelle/looped-jazzformer">Código</a></li>

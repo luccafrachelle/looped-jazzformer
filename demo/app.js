@@ -6,7 +6,7 @@ const calmo = matchMedia("(prefers-reduced-motion: reduce)");
 const lienzo = $("disco");
 
 let sesion = null, escena = null, piano = { bajar() {}, soltar() {}, callar() {} };
-let comienzoActual = "", modeloUsado = null, inicioPedido = 0, porDibujar = false, agrego = false, avisado = "";
+let comienzoActual = "", modeloUsado = null, inicioPedido = 0, ultimoPedido = "", porDibujar = false, avisado = "", porAvisar = 0;
 const descargados = new Set();
 
 // Si el disco falla, el resto de la página sigue andando.
@@ -21,7 +21,11 @@ const cuantas = (n) => (n === 1 ? "1 nota" : `${n} notas`);
 function decir(texto, { mal = false, aviso = texto } = {}) {
   $("estado").textContent = texto;
   $("estado").classList.toggle("mal", mal);
-  if (aviso !== null && aviso !== avisado) $("aviso").textContent = avisado = aviso;
+  if (aviso !== null && (mal || aviso !== avisado)) avisar(aviso);
+}
+function avisar(texto) { // se vacía antes, así un mensaje repetido también se lee
+  avisado = texto; $("aviso").textContent = "";
+  clearTimeout(porAvisar); porAvisar = setTimeout(() => { $("aviso").textContent = texto; }, 60);
 }
 const textoInicio = () => (descargados.has(modelo()) ? "" : PESO);
 
@@ -44,14 +48,14 @@ function mostrarDisco() {
 
 function alCambiarFase({ detail: { fase, texto, avance } }) {
   const ocupado = OCUPADAS.has(fase);
-  if (fase === "generando") { agrego = true; descargados.add(modeloUsado); }
+  if (fase === "generando" || (fase === "leyendo" && avance !== null)) descargados.add(modeloUsado);
   $("escena").classList.toggle("salta", fase === "listo");
-  $("otra-inicio").hidden = !(fase === "error" && agrego && !sesion.despues.length);
+  $("otra-inicio").hidden = !(fase === "error" && /otra versión/.test(texto));
   enEscena("fase", fase, avance);
   if (porDibujar) { porDibujar = false; enEscena("poner", { antes: sesion.antes, despues: [] }); describirDisco(); }
 
   if (ocupado) {
-    $("parar").disabled = fase === "sintetizando";
+    $("parar").setAttribute("aria-disabled", fase === "sintetizando"); // con disabled se perdería el foco
     cara("curso"); // antes de apagar los controles, así el foco pasa a "Parar"
     if (avance === null) $("avance").removeAttribute("value"); else $("avance").value = avance;
     const quieto = texto === "Deteniendo" || avance === null;
@@ -72,8 +76,10 @@ function pedir({ otra = false } = {}) {
   if (OCUPADAS.has(sesion.fase)) return;
   if (elegido("comienzo") === "midi" && comienzoActual !== "midi") return $("archivo").click(); // falta el archivo
   const semilla = $("semilla"), valor = Math.min(999999, Math.max(0, Math.floor(+semilla.value) || 0));
-  semilla.value = otra ? (valor + 1) % 1000000 : valor;
-  modeloUsado = modelo(); agrego = false; porDibujar = true; inicioPedido = performance.now();
+  const pedido = (s) => JSON.stringify([modelo(), $("notas").value, $("temperatura").value, $("top-p").value, s]);
+  // la semilla avanza sola únicamente si no se cambió nada: así L4 y G8 se comparan con la misma
+  semilla.value = otra && pedido(valor) === ultimoPedido ? (valor + 1) % 1000000 : valor;
+  ultimoPedido = pedido(+semilla.value); modeloUsado = modelo(); porDibujar = true; inicioPedido = performance.now();
   try {
     sesion.generar({ modelo: modeloUsado, notas: +$("notas").value, temperatura: +$("temperatura").value, topP: +$("top-p").value, semilla: +semilla.value });
     mostrarDisco();
@@ -156,7 +162,7 @@ function escucharDisco() {
     const a = segundo(toque.previo), b = segundo(p), fin = +$("posicion").max; toque.previo = p;
     if (a === null || b === null) return;
     let d = a - b; if (Math.abs(d) > fin / 2) d -= Math.sign(d) * fin; // pasó por la unión entre el final y el principio
-    saltar(sesion.audio.currentTime + d);
+    saltar(sesion.audio.currentTime + (calmo.matches ? -d : d)); // con movimiento reducido el disco queda quieto y se mueve la marca
   });
   lienzo.addEventListener("pointerup", (e) => {
     if (toque?.id !== e.pointerId) return;
@@ -175,20 +181,26 @@ const NOMBRES = ["do", "do sostenido", "re", "re sostenido", "mi", "fa", "fa sos
 const esNegra = (p) => [1, 3, 6, 8, 10].includes(p % 12);
 const TOCA = "Tocá algo. Graba desde la primera nota.";
 const punteros = new Map(), abiertas = new Map(); // puntero → altura; altura → {t0, v, fuentes}
-let grabando = false, grabadas = [], t0 = null, refresco = 0;
+let octava = 60, grabando = false, grabadas = [], t0 = null, refresco = 0;
 
 function armarTeclas() {
-  const [de, a] = matchMedia("(max-width: 599px)").matches ? [55, 72] : [48, 72];
+  const chico = matchMedia("(max-width: 659px)").matches, [de, a] = chico ? [octava, octava + 12] : [48, 72]; // en celular, ocho blancas de 44 px
   const alturas = Array.from({ length: a - de + 1 }, (_, i) => de + i), blancas = alturas.filter((p) => !esNegra(p)).length;
   let i = 0;
   $("teclas").replaceChildren(...alturas.map((p) => {
     const b = document.createElement("button"), letra = document.createElement("span"), negra = esNegra(p);
     b.type = "button"; b.tabIndex = -1; b.dataset.p = p; b.className = `tecla ${negra ? "negra" : "blanca"}`;
     b.setAttribute("aria-label", `${NOMBRES[p % 12]} ${Math.floor(p / 12) - 1}`);
-    letra.textContent = LETRAS[p - DO_GRAVE][1]; letra.setAttribute("aria-hidden", "true"); b.append(letra);
-    if (negra) { b.style.left = `${(100 * i) / blancas}%`; b.style.width = `${60 / blancas}%`; } else i++;
+    letra.className = "letra-pc"; letra.textContent = LETRAS[p - DO_GRAVE]?.[1] ?? ""; letra.setAttribute("aria-hidden", "true"); b.append(letra);
+    if (chico && p % 12 === 0) { const marca = document.createElement("span"); marca.className = "marca"; marca.textContent = `do ${p / 12 - 1}`; marca.setAttribute("aria-hidden", "true"); b.append(marca); }
+    if (negra) { b.style.left = `${(100 * i) / blancas}%`; b.style.width = `${(chico ? 72 : 60) / blancas}%`; } else i++;
     return b;
   }));
+  $("octava-baja").setAttribute("aria-disabled", octava <= 36); $("octava-alta").setAttribute("aria-disabled", octava >= 72);
+}
+function cambiarOctava(cuanto) {
+  const nueva = octava + cuanto; if (nueva < 36 || nueva > 72) return;
+  soltarTodo(); octava = nueva; armarTeclas();
 }
 const teclaDe = (p) => document.querySelector(`.tecla[data-p="${p}"]`);
 
@@ -229,7 +241,7 @@ const TAPADOS = ["modelos", "opciones", "mando"];
 function abrirTeclado() {
   if (grabando || OCUPADAS.has(sesion.fase)) return;
   sesion.audio.pause();
-  grabando = true; armarTeclas(); $("toca").hidden = false;
+  grabando = true; octava = 60; armarTeclas(); $("toca").hidden = false;
   for (const id of TAPADOS) $(id).inert = true;
   $("escena").classList.remove("salta");
   enEscena("fase", "quieto", null); borrar(); mostrarDisco();
@@ -249,7 +261,7 @@ function salirDelTeclado() {
 }
 function usarLoTocado() {
   soltarTodo();
-  try { sesion.usarNotas(grabadas); } catch (e) { $("toca-estado").textContent = e.message; return; }
+  try { sesion.usarNotas(grabadas); } catch (e) { $("toca-estado").textContent = e.message; avisar(e.message); return; }
   comienzoActual = "tocar"; cerrarTeclado();
   $("ir").focus({ preventScroll: true });
 }
@@ -287,6 +299,7 @@ function escucharTeclas() {
 const escribiendo = (el) => !!el?.closest?.("textarea, select, [contenteditable], input:not([type=radio], [type=range], [type=checkbox], [type=file])");
 function alBajarTecla(e) {
   if (grabando) {
+    if (e.key === "Meta") return soltarTodo(); // en macOS, con Cmd apretada no llega el keyup de las otras teclas
     if (e.key === "Escape") { e.preventDefault(); return salirDelTeclado(); }
     const p = POR_CODIGO.get(e.code);
     if (p === undefined || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e.target)) return;
@@ -310,13 +323,18 @@ function conectarControles() {
   });
   for (const tipo of ["play", "pause", "ended"]) audio.addEventListener(tipo, alSonar);
   audio.addEventListener("loadedmetadata", () => { ponerDuracion(); pintarTiempo(); });
-  audio.addEventListener("error", () => { if (sesion.urls) decir("No se pudo reproducir el audio. Probá con descargarlo.", { mal: true }); });
+  audio.addEventListener("error", () => { if (sesion.urls) decir("No se pudo reproducir el audio. Probá descargarlo.", { mal: true }); });
 
   $("ir").addEventListener("click", () => pedir());
   for (const id of ["otra", "otra-inicio"]) $(id).addEventListener("click", () => pedir({ otra: true }));
   $("parar").addEventListener("click", () => { if (performance.now() - inicioPedido > 500) sesion.parar(); }); // un doble clic en "Que siga" no lo frena
   $("suena").addEventListener("click", alternar);
   $("posicion").addEventListener("input", (e) => saltar(+e.target.value));
+  $("posicion").addEventListener("keydown", (e) => {
+    const paso = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 5, PageDown: -5 }[e.key];
+    if (!paso || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); saltar(sesion.audio.currentTime + paso);
+  });
   escucharDisco();
 
   $("pistas").addEventListener("change", (e) => { if (e.target.name === "comienzo") elegirComienzo(e.target.value); });
@@ -339,6 +357,8 @@ function conectarControles() {
   escucharTeclas();
   $("toca-listo").addEventListener("click", usarLoTocado);
   $("toca-borrar").addEventListener("click", borrar);
+  $("octava-baja").addEventListener("click", () => cambiarOctava(-12));
+  $("octava-alta").addEventListener("click", () => cambiarOctava(12));
   $("toca-salir").addEventListener("click", salirDelTeclado);
   document.addEventListener("keydown", alBajarTecla);
   document.addEventListener("keyup", (e) => { const p = POR_CODIGO.get(e.code); if (p !== undefined) soltar(p, e.code, e.timeStamp); });

@@ -58,10 +58,10 @@ export function leerMidi(b) { // Uint8Array -> notas en ms, con el pedal pasado 
     const vlq = () => { let x = 0, c; do { if (k >= fin) throw new Error("midi"); c = b[k++]; x = x * 128 + (c & 127); } while (c & 128); return x; };
     let t = 0, st = 0; const abiertas = new Map();
     while (k < fin) {
-      t += vlq(); if (b[k] & 128) st = b[k++]; 
-      if (st === 0xff) { const m = b[k++], n = vlq(); if (m === 0x51 && n === 3) tempos.push([t, (b[k] << 16) | (b[k + 1] << 8) | b[k + 2]]); k += n; st = 0; if (m === 0x2f) break; continue; }
-      if (st === 0xf0 || st === 0xf7) { k += vlq(); st = 0; continue; }
-      const h = st >> 4, c = st & 15, a = b[k++], w = h === 12 || h === 13 ? 0 : b[k++];
+      t += vlq(); let s = st; if (b[k] & 128) { s = b[k++]; if (s < 0xf0) st = s; } // hay archivos que siguen con el estado anterior tras un metaevento
+      if (s === 0xff) { const m = b[k++], n = vlq(); if (m === 0x51 && n === 3) tempos.push([t, (b[k] << 16) | (b[k + 1] << 8) | b[k + 2]]); k += n; if (m === 0x2f) break; continue; }
+      if (s === 0xf0 || s === 0xf7) { k += vlq(); continue; }
+      const h = s >> 4, c = s & 15, a = b[k++], w = h === 12 || h === 13 ? 0 : b[k++];
       if (h < 8 || k > fin) throw new Error("midi");
       if (c === 9) continue;
       if (h === 11 && a === 64) pedal.push([t, w]);

@@ -2291,26 +2291,23 @@ Si querés que un transformer ande mejor, lo normal es ponerle más capas. Tambi
 </div>
 <p>G8 y G20 son transformers comunes, de 8 y 20 capas. L4 es el que da vueltas: pesa casi lo mismo que G8, pero para cada ficha hace casi tantas cuentas como G20.</p>
 <p>¿Cuál toca mejor? Con las métricas automáticas que probé no se puede saber, dan casi igual para los tres (lo cuento en la sección 8). Por eso de acá en adelante mido otra cosa: cuánto le sorprende a cada modelo la música de verdad.</p>
-<section id="sec-demo" class="level3 unnumbered page-columns page-full">
+<section id="sec-demo" class="level3 unnumbered">
 <h3 class="unnumbered anchored" data-anchor-id="sec-demo">Probalo vos</h3>
-<p>Acá podés usar L4 y G8 de verdad. Elegís un comienzo, o subís un MIDI tuyo, y el modelo lo sigue. Corre en tu navegador, así que no hay nada que instalar y lo que subas no sale de tu computadora. La primera vez baja unos 60 MB por modelo.</p>
-<div class="column-page-right">
-<div class="demo" id="demo">
-  <button type="button" class="ot-btn activo">Abrir el modelo acá</button>
-  <a href="https://huggingface.co/spaces/frachee/looped-jazzformer" target="_blank" rel="noopener">o en una página aparte</a>
-</div>
+<p>Armé una página donde podés usar L4 y G8 de verdad. Elegís un comienzo, subís un MIDI o lo tocás ahí mismo en un teclado, y el modelo lo sigue mientras graba un disco. Corre en tu navegador, así que no hay nada que instalar y lo que uses no sale de tu computadora. La primera vez baja unos 60 MB por modelo.</p>
+<a class="al-disco" href="demo/">
+  <svg viewbox="0 0 100 100" aria-hidden="true"><g class="gira"><circle cx="50" cy="50" r="49" fill="#16213e"></circle>
+    <g fill="none" stroke-linecap="round" stroke-width="3"><path d="M50 9a41 41 0 0 1 29 12M88 35a41 41 0 0 1 2 22M50 18a32 32 0 0 1 16 4M76 32a32 32 0 0 1 6 14M81 58a32 32 0 0 1-9 15" stroke="#f28482" /><path d="M22 20a41 41 0 0 0-10 15M10 44a41 41 0 0 0 1 16M27 28a32 32 0 0 0-7 11M18 52a32 32 0 0 0 4 14" stroke="#8b91a0" /></g>
+    <circle cx="50" cy="50" r="21" fill="#fff"></circle><g fill="none" stroke-width="7"><path d="M51.5 34.6A15.5 15.5 0 0 1 65.4 48.5" stroke="#ce5553" /><path d="M65.4 51.5A15.5 15.5 0 0 1 51.5 65.4" stroke="#f28482" /><path d="M48.5 65.4A15.5 15.5 0 0 1 34.6 51.5" stroke="#e0a106" /><path d="M34.6 48.5A15.5 15.5 0 0 1 48.5 34.6" stroke="#2a9d8f" /></g><circle cx="50" cy="50" r="2" fill="#16213e"></circle></g></svg>
+  <span>Tocá algo y que el modelo siga</span>
+</a>
 <style>
-.demo { border: 1px solid #e6e7ec; border-radius: 12px; min-height: 130px; display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: center; margin: 1.5rem 0; overflow: hidden; }
-.demo iframe { width: 100%; height: 1165px; border: 0; display: block; margin: 0 !important; }
+.al-disco { display: flex; align-items: center; gap: 1.6rem; margin: 1.8rem 0 2.4rem; font: 800 clamp(1.5rem, 4vw, 2.3rem)/1.08 Rubik, sans-serif; color: #16213e; text-decoration: none; }
+.al-disco span { border-bottom: 4px solid #ce5553; padding-bottom: .12em; }
+.al-disco:hover { text-decoration: none; color: #ce5553; }
+.al-disco svg { width: clamp(96px, 20vw, 150px); flex: none; }
+.al-disco:focus-visible { outline: 3px solid #ce5553; outline-offset: 6px; }
+@media (prefers-reduced-motion: no-preference) { .al-disco .gira { transform-origin: 50px 50px; animation: al-disco 9s linear infinite paused; } .al-disco:hover .gira, .al-disco:focus-visible .gira { animation-play-state: running; } @keyframes al-disco { to { transform: rotate(1turn); } } }
 </style>
-<script>
-// el modelo se carga recién al pedirlo: hasta entonces la página no baja nada
-document.querySelector('#demo button').addEventListener('click', () => {
-  const f = document.createElement('iframe'); f.title = 'Demo de Looped Jazzformer'; f.allow = 'autoplay';
-  f.src = 'https://frachee-looped-jazzformer.static.hf.space/index.html'; document.getElementById('demo').replaceChildren(f);
-});
-</script>
-</div>
 </section>
 </section>
 <section id="sec-bucle" class="level2 page-columns page-full" data-number="2">
