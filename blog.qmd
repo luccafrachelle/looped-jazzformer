@@ -41,7 +41,7 @@ format:
 
 Le di a cada modelo ocho segundos de una grabación que no había visto nunca y lo dejé seguir solo. Lo gris lo tocó el pianista. Lo de color se lo inventó el modelo.
 
-::: {.column-page-right}
+::: {.figura}
 ```{=html}
 <div class="ot-widget" data-widget="escucha" data-alt="Teclado y rollo de piano con las notas de cada muestra: los primeros ocho segundos son del pianista y el resto lo genera el modelo elegido; botones para elegir fragmento y modelo, y para reproducir el audio">
   <canvas width="1100" height="400"></canvas>
@@ -92,7 +92,7 @@ Armé una página donde podés usar L4 y G8 de verdad. Elegís un comienzo, sub�
 
 En un transformer común cada capa tiene sus pesos y se usa una vez. En uno *looped* hay un grupo de capas que se aplica varias veces sobre lo que él mismo acaba de calcular. Casi todo lo que se escribió sobre esto es de modelos de lenguaje, donde atrae porque permite hacer más cuentas sin agrandar el modelo [@geiping2025huginn; @saunshi2025looped].
 
-::: {.column-page-right}
+::: {.figura}
 ```{=html}
 <div class="ot-widget" data-widget="bucle" data-alt="Siete pasos: un modelo de ocho capas, uno de veinte, y uno de ocho en el que las cuatro del medio se recorren cuatro veces; después ese modelo desplegado en veinte capas, y barras que comparan parámetros y cómputo de los tres">
   <canvas width="1100" height="520"></canvas>
@@ -111,7 +111,7 @@ También entrené a Lr, que es igual a L4 salvo que en cada paso de entrenamient
 
 El modelo nunca escucha audio. Lee MIDI, que dice qué tecla se tocó, cuándo, con cuánta fuerza y cuánto duró. Cada nota se convierte en tres fichas (los *tokens*): altura, fuerza y duración. Si para llegar a la nota siguiente hay que esperar, va una cuarta que dice cuánto.
 
-::: {.column-page-right}
+::: {.figura}
 ```{=html}
 <div class="ot-widget" data-widget="tokens" data-alt="Rollo de piano con las cuatro primeras notas del primer fragmento, que se convierten de a una en fichas de altura, fuerza, duración y espera; al final se tapa la última ficha para que el modelo la adivine">
   <canvas width="1100" height="480"></canvas>
@@ -154,7 +154,7 @@ $$
 
 Si da 0, las vueltas no aportaron nada. Si da 1, L4 empató con el grande.
 
-::: {.column-page-right}
+::: {.figura}
 ```{=html}
 <div class="ot-widget" data-widget="recupera" data-alt="Tres rectas que van de G8 a G20, con la posición de L4: 50 por ciento en piano de todo tipo, 61 en jazz y 54 entrenando sólo con jazz; una franja marca lo esperable en texto">
   <canvas width="1100" height="450"></canvas>
@@ -171,7 +171,7 @@ En modelos de texto hay una ley que predice cuánto vale cada repetición [@schw
 
 Lo más tentador de estos modelos es poder elegir en el momento: pocas vueltas si estás apurado, más si querés que salga mejor.
 
-::: {.column-page-right}
+::: {.figura}
 ```{=html}
 <div class="ot-widget" data-widget="vueltas" data-alt="Curvas de bits por nota según la cantidad de vueltas al evaluar: Lr baja hasta unas cuatro o seis vueltas y queda plana hasta 24; L4 sólo funciona bien con cuatro">
   <canvas width="1100" height="480"></canvas>
@@ -190,7 +190,7 @@ Esta era la que más me divertía. A Lr se lo puede dejar parar solo, cuando ve 
 
 Para medir ese movimiento usé HCDF, una función que detecta cambios en el contenido armónico [@harte2006hcdf]. Hay otras cosas que hacen difícil a una nota, como la densidad, el registro o lo inseguro que esté el modelo, y el análisis las descuenta.
 
-::: {.column-page-right}
+::: {.figura}
 ```{=html}
 <div class="ot-widget" data-widget="armonia" data-alt="Primero, vueltas promedio por tipo de ficha: 4,5 para la altura, 4,4 para la espera, 4,0 para la duración y 3,2 para la fuerza. Después, el efecto del movimiento armónico en tres semillas, cerca de 0,027, por debajo del mínimo de 0,05. Al final, la diferencia en bruto de más 0,15 vueltas pasa a menos 0,03 al comparar notas igual de inciertas">
   <canvas width="1100" height="430"></canvas>
